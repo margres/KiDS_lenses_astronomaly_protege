@@ -129,12 +129,36 @@ on simulations and enabling the discovery of a diverse population of SGLs.
    then re-evaluated for consistency, as described in the paper.
 
    `knn_click_labeler.py` is a standalone alternative to the browser-based
-   panel above -- a Tkinter desktop app (`KNNSelector`) that reads the same
-   `neighbors_A.json`/`neighbors_B_C.json` files plus a folder of pre-rendered
-   PNG cutouts (`knn_cutouts/`) and a metadata CSV, and lets an expert click
-   through the same neighbour mosaics locally without a browser/server.
-   Selections are appended to `selected_neighbors.csv` and reviewed queries
-   to `reviewed_queries.csv`. Run with `python3 knn_click_labeler.py`.
+   panel above -- a Tkinter desktop app (`KNNSelector`) that lets an expert
+   click through the same neighbour mosaics locally, without a browser or
+   `panel serve`.
+
+   **Requirements:** `pip install pillow numpy` (Tkinter itself ships with
+   Python on macOS/Windows; on Linux install your distro's `python3-tk`
+   package, e.g. `apt install python3-tk`).
+
+   **Files it expects**, all read from the same directory as the script:
+   - `neighbors_A.json` / `neighbors_B_C.json` -- from `similarity_search.py`
+     (at least one must be present).
+   - `knn_cutouts/` -- a folder of `<ID>.png` cutouts, one per query and
+     neighbour ID referenced in the JSON files above (not included here --
+     these are the actual KiDS image cutouts, not part of this code repo).
+   - `data/expert_grades.csv` -- already in this repo; used for both the
+     query ordering and the per-object `final_grade`/`origin` metadata shown
+     next to each tile.
+   - `selected_neighbors.csv`, `reviewed_queries.csv` -- progress/output
+     files; created automatically on first save, no need to provide them.
+
+   **Run:** `python3 knn_click_labeler.py [--cols N] [--rows M]`. Click a
+   tile to cycle grade A -> B -> C -> ungraded; "Done" marks the current
+   query reviewed and advances. `Ctrl+S` saves, `Ctrl+Q` saves and quits,
+   arrow keys move between queries.
+
+   **Packaging as a standalone app** (no Python install needed to run it):
+   `pip install pyinstaller && pyinstaller --onedir --windowed
+   --name KNNSelector knn_click_labeler.py`, then copy `knn_cutouts/`,
+   `neighbors_*.json`, and `data/expert_grades.csv` into the resulting
+   `dist/KNNSelector/` folder next to the built executable.
 
    Note: the full ~3.7M-galaxy PCA feature space (`PCA_Decomposer_output.parquet`,
    3,695,703 objects x 24 components, ~420MB compressed) this actually

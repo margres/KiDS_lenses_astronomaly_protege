@@ -51,8 +51,8 @@ NEIGHBORS_JSON = (
 SELECTED_CSV = os.path.join(BASE_DIR, "selected_neighbors.csv")
 REVIEWED_CSV = os.path.join(BASE_DIR, "reviewed_queries.csv")
 
-QUERIES_CSV  = os.path.join(BASE_DIR, "final_grade.csv")   # optional ordering
-METADATA_CSV = os.path.join(BASE_DIR, "final_grade.csv")   # metadata
+QUERIES_CSV  = os.path.join(BASE_DIR, "data", "expert_grades.csv")   # optional ordering
+METADATA_CSV = os.path.join(BASE_DIR, "data", "expert_grades.csv")   # metadata
 METADATA_ID_COL = "ID"
 
 DEFAULT_COLS = 10
