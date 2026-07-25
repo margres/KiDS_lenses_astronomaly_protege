@@ -128,6 +128,14 @@ on simulations and enabling the discovery of a diverse population of SGLs.
    are highlighted in the display. All candidates identified this way are
    then re-evaluated for consistency, as described in the paper.
 
+   `knn_click_labeler.py` is a standalone alternative to the browser-based
+   panel above -- a Tkinter desktop app (`KNNSelector`) that reads the same
+   `neighbors_A.json`/`neighbors_B_C.json` files plus a folder of pre-rendered
+   PNG cutouts (`knn_cutouts/`) and a metadata CSV, and lets an expert click
+   through the same neighbour mosaics locally without a browser/server.
+   Selections are appended to `selected_neighbors.csv` and reviewed queries
+   to `reviewed_queries.csv`. Run with `python3 knn_click_labeler.py`.
+
    Note: the full ~3.7M-galaxy PCA feature space (`PCA_Decomposer_output.parquet`,
    3,695,703 objects x 24 components, ~420MB compressed) this actually
    searched over is not included here — too large for this repo. The
