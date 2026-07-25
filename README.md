@@ -1,0 +1,55 @@
+# KiDS Strong Gravitational Lens Discovery — Code
+
+Code used to produce the analysis and results in the paper. It implements the
+pipeline described in the Methodology and Results sections: self-supervised
+feature learning with BYOL, active-learning-based candidate search with
+Astronomaly, similarity search in feature space, and the final candidate
+classification and figures.
+
+## Pipeline overview
+
+1. **Feature extraction (`Feature_extraction/`)** — a ResNet18, pre-trained on
+   ImageNet, is fine-tuned with the self-supervised `BYOL` framework
+   (`run_byol.py`) on the G+24 evaluation sample, then used to extract feature
+   embeddings for the full KiDS DR4 bright-galaxy sample. `utils_plot.py`
+   holds the UMAP/embedding plotting helpers used during training.
+
+2. **Active-learning search (`astronomaly/`)** — the `Astronomaly:Protege`
+   active-learning framework (Lochner et al. 2021, 2024). We use its AL loop,
+   Gaussian Process scoring, and labelling front-end; feature extraction and
+   preprocessing are supplied independently (step 1 above).
+   `astronomaly/scripts/dr4_all.py` and `astronomaly/scripts/astronomaly_scripted.py`
+   are the entry points used to run the AL loop, first on the evaluation
+   sample to tune hyperparameters, then on the full ~3.7M-galaxy DR4 sample.
+
+3. **Hyperparameter evaluation (`notebooks/Recalls_51k_automatic.ipynb`)** —
+   compares AL configurations (batch size, exploration parameter tau, scoring
+   strategy: trained vs. acquisition score) against known-lens recovery on
+   the evaluation sample. Produces the recall-vs-rank and tau-sweep figures.
+
+4. **Similarity search (`notebooks/DR4_NN_human_label_5.ipynb`,
+   `interactive_umap_panel.py`)** — for each grade A/B candidate found by AL,
+   retrieves the 512 nearest neighbours in feature space (k-NN, Euclidean
+   distance) and presents them via an interactive mosaic grading interface
+   (`interactive_umap_panel.py`, a Panel/Bokeh app: one click grades A, two
+   grades B, three grades C) for rapid expert re-inspection.
+
+5. **Results and figures (`notebooks/Plots_interpretation_grades_experts.ipynb`)**
+   — combines the AL and similarity-search outputs into the final expert
+   classifications, the candidate table (also released via Zenodo), the UMAP
+   projection of the full embedding, and the summary figures.
+
+## What's not included
+
+Input data (KiDS DR4 imaging, evaluation-sample cutouts) is not included —
+KiDS DR4 is public via the KiDS website, and the candidate catalogues
+produced by this work are on Zenodo (see the paper's Data Availability
+statement). Pre-existing cutouts from prior work that were only reformatted,
+not generated, for this analysis are likewise not included here.
+
+## Requirements
+
+`astronomaly` (this repo vendors the version used, with the BYOL/PCA
+extensions described in the paper), PyTorch, `byol-pytorch`, `kornia`,
+scikit-learn, UMAP-learn, pandas, and (for the interactive NN interface)
+`panel`/`bokeh`.
