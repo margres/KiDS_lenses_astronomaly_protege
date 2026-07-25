@@ -36,12 +36,14 @@ classification and figures.
    strategy: trained vs. acquisition score) against known-lens recovery on
    the evaluation sample. Produces the recall-vs-rank and tau-sweep figures.
 
-4. **Similarity search (`notebooks/DR4_NN_human_label_5.ipynb`,
-   `interactive_umap_panel.py`)** — for each grade A/B candidate found by AL,
-   retrieves the 512 nearest neighbours in feature space (k-NN, Euclidean
-   distance) and presents them via an interactive mosaic grading interface
-   (`interactive_umap_panel.py`, a Panel/Bokeh app: one click grades A, two
-   grades B, three grades C) for rapid expert re-inspection.
+4. **Similarity search (`similarity_search.py`, `interactive_umap_panel.py`)**
+   — for each grade A/B candidate found by AL, `similarity_search.py`
+   retrieves its 512 nearest neighbours in feature space (k-NN, Euclidean
+   distance), which are then presented via an interactive mosaic grading
+   interface (`interactive_umap_panel.py`, a Panel/Bokeh app: one click
+   grades A, two grades B, three grades C) for rapid expert re-inspection.
+   `similarity_search.py` is extracted from the original analysis notebook,
+   with the exploratory/plotting cells around it removed.
 
 5. **Results and figures (`notebooks/Plots_interpretation_grades_experts.ipynb`)**
    — combines the AL and similarity-search outputs into the final expert
