@@ -45,10 +45,24 @@ classification and figures.
    `similarity_search.py` is extracted from the original analysis notebook,
    with the exploratory/plotting cells around it removed.
 
-5. **Results and figures (`notebooks/Plots_interpretation_grades_experts.ipynb`)**
+5. **UMAP projection (`plot_umap.py`, `data/`)** — the full-sample UMAP
+   embedding coloured by trained score, with known and newly found A/B
+   candidates overlaid (the "umap_with_arrows" figure). Extracted from the
+   results notebook as a standalone, runnable script, with the data it needs
+   included in `data/`: `umap_embedding.parquet` (ID, UMAP1/2, trained score,
+   human label for the full ~3.7M-galaxy sample), `pca_features.parquet`
+   (the PCA-reduced BYOL feature space, used to reproduce the 10 initial AL
+   seed points), and `expert_grades.csv` (final grades and origin per
+   candidate). The "farthest known lenses" annotation arrows in the paper
+   figure require a separate NN-distance analysis and are not reproduced
+   here (`df_far_umap=None`); the rest of the figure is exact.
+
+6. **Results and figures (`notebooks/Plots_interpretation_grades_experts.ipynb`)**
    — combines the AL and similarity-search outputs into the final expert
-   classifications, the candidate table (also released via Zenodo), the UMAP
-   projection of the full embedding, and the summary figures.
+   classifications, the candidate table (also released via Zenodo), and the
+   mosaic/probability-density summary figures. `plot_umap.py` above covers
+   the UMAP figure specifically as a lighter-weight alternative to running
+   this full notebook.
 
 ## What's not included
 
