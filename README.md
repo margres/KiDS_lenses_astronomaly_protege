@@ -149,12 +149,13 @@ on simulations and enabling the discovery of a diverse population of SGLs.
    figure require a separate NN-distance analysis and are not reproduced
    here (`df_far_umap=None`); the rest of the figure is exact.
 
-6. **Results and figures (`notebooks/Plots_interpretation_grades_experts.ipynb`)**
-   — combines the AL and similarity-search outputs into the final expert
-   classifications, the candidate table (also released via Zenodo), and the
-   mosaic/probability-density summary figures. `plot_umap.py` above covers
-   the UMAP figure specifically as a lighter-weight alternative to running
-   this full notebook.
+6. **Results and figures** — the final expert classifications, candidate
+   table (also released via Zenodo), and the mosaic/probability-density
+   summary figures were produced in a large, exploratory analysis notebook
+   not included here. `plot_umap.py` (above) and `similarity_search.py`
+   (step 4) cover the UMAP and nearest-neighbour pieces of that notebook as
+   standalone, verified scripts; the candidate-table/mosaic-generation code
+   may be extracted similarly in the future.
 
 ## What's not included
 
