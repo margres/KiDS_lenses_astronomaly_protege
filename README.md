@@ -74,6 +74,48 @@ on simulations and enabling the discovery of a diverse population of SGLs.
    `similarity_search.py` is extracted from the original analysis notebook,
    with the exploratory/plotting cells around it removed.
 
+   **How it's used** (paper Sec. "Similarity search"): this is run once per
+   confidence tier of AL-stage candidates, producing one neighbours file
+   per tier --
+
+   ```python
+   from similarity_search import build_neighbors_json_for_queries
+
+   # df_query: expert-graded candidates for one tier, e.g. grade A only,
+   # or grade B+C -- see the three example calls at the bottom of the script.
+   build_neighbors_json_for_queries(
+       df_full=df_full,          # full sample pool (ID + PCA feature columns)
+       df_query=df_query,        # the tier's candidates to search neighbours for
+       features=features,
+       k_neighbors=512,          # matches Stein et al. 2022, for direct comparison
+       neighbors_json_path="neighbors_A.json",
+   )
+   ```
+
+   The resulting JSON (query ID -> list of 512 neighbour IDs) is then loaded
+   by `interactive_umap_panel.py`, which serves an interactive mosaic of each
+   query's neighbours for expert re-grading:
+
+   ```
+   panel serve interactive_umap_panel.py --port 5006 \
+       --allow-websocket-origin=localhost:5006
+   ```
+
+   Experts click through the mosaic (one click = grade A, two = grade B,
+   three = grade C) to re-classify each neighbour; previously known lenses
+   are highlighted in the display. All candidates identified this way are
+   then re-evaluated for consistency, as described in the paper.
+
+   Note: the `data/pca_features.parquet` bundled here is the ~51k
+   evaluation-sample feature space (used for the hyperparameter tuning in
+   step 3), not the full ~3.7M-galaxy DR4 feature space the paper's actual
+   similarity search and full-DR4 initial AL seed points (step 5) were
+   computed against -- that file is far larger and wasn't available outside
+   the original compute environment. The code above is the exact logic used;
+   results/seed points reproduced against the bundled file are illustrative
+   of the method, not a byte-for-byte match to the paper's exact
+   neighbours/seeds.
+
 5. **UMAP projection (`plot_umap.py`, `data/`)** — the full-sample UMAP
    embedding coloured by trained score, with known and newly found A/B
    candidates overlaid (the "umap_with_arrows" figure). Extracted from the

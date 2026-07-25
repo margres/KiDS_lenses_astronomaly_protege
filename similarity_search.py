@@ -148,10 +148,9 @@ if __name__ == "__main__":
     # df: expert-graded candidates (columns "ID", "origin", "final_grade")
     # df_full: the full sample, with an "ID" column
     # features: PCA-reduced BYOL embedding, indexed by ID, columns "0".."N"
-    # -- adjust these three to point at your own copies of the data.
-    df = pd.read_csv("expert_grades.csv")
-    df_full = pd.read_parquet("df_matched_umap.parquet")
-    features = pd.read_parquet("PCA_Decomposer_output.parquet")
+    df = pd.read_csv("data/expert_grades.csv")
+    df_full = pd.read_parquet("data/umap_embedding.parquet")
+    features = pd.read_parquet("data/pca_features.parquet")
 
     df_grade_a = df[(df["origin"].str.contains("AL", na=False)) & (df["final_grade"] == "A")].reset_index(drop=True)
     build_neighbors_json_for_queries(
