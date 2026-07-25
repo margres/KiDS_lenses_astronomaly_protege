@@ -14,10 +14,19 @@ classification and figures.
    embeddings for the full KiDS DR4 bright-galaxy sample. `utils_plot.py`
    holds the UMAP/embedding plotting helpers used during training.
 
+   Note: `run_byol.py` is a standalone BYOL training pipeline, **separate from
+   the BYOL integration shipped inside `Astronomaly:Protege`**. As this is the
+   first application of Astronomaly to SGL detection, feature extraction was
+   evaluated independently of the AL framework rather than relying on
+   Protege's built-in BYOL support (see paper Sec. "SGL finding with
+   Astronomaly"). Astronomaly is used here only for the AL loop and labelling
+   front-end (step 2).
+
 2. **Active-learning search (`astronomaly/`)** — the `Astronomaly:Protege`
    active-learning framework (Lochner et al. 2021, 2024). We use its AL loop,
    Gaussian Process scoring, and labelling front-end; feature extraction and
-   preprocessing are supplied independently (step 1 above).
+   preprocessing are supplied independently (step 1 above, using `run_byol.py`
+   rather than Protege's own BYOL implementation).
    `astronomaly/scripts/dr4_all.py` and `astronomaly/scripts/astronomaly_scripted.py`
    are the entry points used to run the AL loop, first on the evaluation
    sample to tune hyperparameters, then on the full ~3.7M-galaxy DR4 sample.
