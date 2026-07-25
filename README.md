@@ -1,10 +1,39 @@
-# KiDS Strong Gravitational Lens Discovery — Code
+# The promise of self-supervised and active learning for Strong Lens discovery: `Astronomaly` applied to KiDS
 
 Code used to produce the analysis and results in the paper. It implements the
 pipeline described in the Methodology and Results sections: self-supervised
 feature learning with BYOL, active-learning-based candidate search with
 Astronomaly, similarity search in feature space, and the final candidate
 classification and figures.
+
+**Candidate catalogues:** [10.5281/zenodo.19552016](https://doi.org/10.5281/zenodo.19552016)
+
+## Abstract
+
+Strong gravitational lenses (SGLs) are rare systems whose discovery currently
+relies primarily on supervised machine learning methods trained on large
+simulated datasets. We present the first application of Astronomaly:PROTEGE
+to SGL discovery, demonstrating that a human-in-the-loop active learning
+framework can efficiently identify lenses in large imaging surveys without
+the need for simulated training data. We consider a sample of 3.7 million
+bright galaxies from the Kilo-Degree Survey (KiDS) DR4. Feature
+representations are extracted using a convolutional neural network
+pre-trained on the ImageNet dataset and subsequently fine-tuned on KiDS data
+using the self-supervised Bootstrap Your Own Latent (BYOL) framework. Within
+the embedding of these representations, the active learning loop of
+Astronomaly iteratively selects the most informative systems for expert
+inspection. A total of 3,000 objects are inspected across multiple rounds,
+yielding 34 high-quality (grade A/B) SGL candidates. On the basis that these
+systems occupy similar regions in the learned feature space, we expand this
+sample through nearest-neighbour similarity analysis. Including the active
+learning discoveries, we identify a total of 140 grade A/B candidates and
+more than 1,000 additional lower-confidence systems (grade C). Among the A/B
+candidates, 81 are newly identified, while ~20% of previously known KiDS
+lenses are recovered. These results demonstrate strong potential for
+next-generation surveys such as Euclid, Roman, and Rubin's Legacy Survey of
+Space and Time. With approximately 60% of the high-quality candidates newly
+reported, this approach complements supervised methods by reducing reliance
+on simulations and enabling the discovery of a diverse population of SGLs.
 
 ## Pipeline overview
 
