@@ -96,76 +96,17 @@ on simulations and enabling the discovery of a diverse population of SGLs.
    `similarity_search.py` is extracted from the original analysis notebook,
    with the exploratory/plotting cells around it removed.
 
-   **How it's used** (paper Sec. "Similarity search"): this is run once per
-   confidence tier of AL-stage candidates, producing one neighbours file
-   per tier --
+   `knn_click_labeler.py` is a standalone desktop alternative to the
+   browser-based panel -- a Tkinter app (`KNNSelector`) for clicking through
+   the same neighbour mosaics locally, without a browser or `panel serve`.
 
-   ```python
-   from similarity_search import build_neighbors_json_for_queries
-
-   # df_query: expert-graded candidates for one tier, e.g. grade A only,
-   # or grade B+C -- see the three example calls at the bottom of the script.
-   build_neighbors_json_for_queries(
-       df_full=df_full,          # full sample pool (ID + PCA feature columns)
-       df_query=df_query,        # the tier's candidates to search neighbours for
-       features=features,
-       k_neighbors=512,          # matches Stein et al. 2022, for direct comparison
-       neighbors_json_path="neighbors_A.json",
-   )
-   ```
-
-   The resulting JSON (query ID -> list of 512 neighbour IDs) is then loaded
-   by `interactive_umap_panel.py`, which serves an interactive mosaic of each
-   query's neighbours for expert re-grading:
-
-   ```
-   panel serve interactive_umap_panel.py --port 5006 \
-       --allow-websocket-origin=localhost:5006
-   ```
-
-   Experts click through the mosaic (one click = grade A, two = grade B,
-   three = grade C) to re-classify each neighbour; previously known lenses
-   are highlighted in the display. All candidates identified this way are
-   then re-evaluated for consistency, as described in the paper.
-
-   `knn_click_labeler.py` is a standalone alternative to the browser-based
-   panel above -- a Tkinter desktop app (`KNNSelector`) that lets an expert
-   click through the same neighbour mosaics locally, without a browser or
-   `panel serve`.
-
-   **Requirements:** `pip install pillow numpy` (Tkinter itself ships with
-   Python on macOS/Windows; on Linux install your distro's `python3-tk`
-   package, e.g. `apt install python3-tk`).
-
-   **Files it expects**, all read from the same directory as the script:
-   - `neighbors_A.json` / `neighbors_B_C.json` -- from `similarity_search.py`
-     (at least one must be present).
-   - `knn_cutouts/` -- a folder of `<ID>.png` cutouts, one per query and
-     neighbour ID referenced in the JSON files above (not included here --
-     these are the actual KiDS image cutouts, not part of this code repo).
-   - `data/expert_grades.csv` -- already in this repo; used for both the
-     query ordering and the per-object `final_grade`/`origin` metadata shown
-     next to each tile.
-   - `selected_neighbors.csv`, `reviewed_queries.csv` -- progress/output
-     files; created automatically on first save, no need to provide them.
-
-   **Run:** `python3 knn_click_labeler.py [--cols N] [--rows M]`. Click a
-   tile to cycle grade A -> B -> C -> ungraded; "Done" marks the current
-   query reviewed and advances. `Ctrl+S` saves, `Ctrl+Q` saves and quits,
-   arrow keys move between queries.
-
-   **Packaging as a standalone app** (no Python install needed to run it):
-   `pip install pyinstaller && pyinstaller --onedir --windowed
-   --name KNNSelector knn_click_labeler.py`, then copy `knn_cutouts/`,
-   `neighbors_*.json`, and `data/expert_grades.csv` into the resulting
-   `dist/KNNSelector/` folder next to the built executable.
-
-   Note: the full ~3.7M-galaxy PCA feature space (`PCA_Decomposer_output.parquet`,
-   3,695,703 objects x 24 components, ~420MB compressed) this actually
-   searched over is not included here — too large for this repo. The
-   function above is the exact, verified logic (tested against the real
-   data); point `features` at your own copy of that file to run it at full
-   scale.
+   **See [`NN_SEARCH_README.md`](NN_SEARCH_README.md) for the full
+   step-by-step workflow**: computing the neighbours, running either
+   grading tool, what files each one needs, and how to package
+   `knn_click_labeler.py` as a standalone app. Note that computing the
+   neighbours for real needs the full ~3.7M-galaxy PCA feature space
+   (~420MB compressed), which isn't included in this repo -- see that file
+   for details.
 
 5. **UMAP projection (`plot_umap.py`, `data/`)** — the full-sample UMAP
    embedding coloured by trained score, with known and newly found A/B
