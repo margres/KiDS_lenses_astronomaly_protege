@@ -291,8 +291,9 @@ def close():
 
 if __name__ == "__main__":
     controller.run_pipeline()
-    host = 'http://127.0.0.1:5500/'
+    host = '127.0.0.1'
+    port = 5000
     print('##### Astronomaly server now running #####')
     print('Open this link in your browser:', host)
     print()
-    app.run()
+    app.run(debug=False)

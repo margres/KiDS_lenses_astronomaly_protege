@@ -34,6 +34,8 @@ import random
 import copy
 from utils_byol import *
 import time
+import h5py
+import multiprocessing as mp
 
 # Set random seed for reproducibility
 def set_seed(seed):
@@ -48,35 +50,18 @@ def set_seed(seed):
 
 # set_seed(42)
 
-# Dynamically resolve the base path for the user
-base_path = os.path.expanduser("~")  # Automatically resolves to '/home/<user>' or '/users/<user>'
+# base_path is this repo's parent directory; override with the
+# KIDS_BASE_PATH env var if your layout differs.
+base_path = os.environ.get(
+    "KIDS_BASE_PATH",
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+)
 
+sys.path.append(os.environ.get("TEGLIE_SCRIPTS_DIR", os.path.join(base_path, 'TEGLIE/teglie_scripts/')))
 
-# if 'home' in base_path:
-#     base_path = '/home/astrodust/mnt/github/'
-#     #os.path.join(base_path,'mnt', 'github')
+pp = os.path.join(base_path, 'KiDS_astronomaly/Feature_extraction')
+path_results = os.environ.get("BYOL_FEATURES_DIR", os.path.join(base_path, 'data/batches/features'))
 
-## different paths in different machines
-if 'home/grespanm' in base_path:
-    base_path = os.path.join(base_path, 'github')
-elif 'home/astrodust' in base_path:
-    base_path = os.path.join(base_path, 'mnt','github')
-
-sys.path.append( os.path.join(base_path,'TEGLIE/teglie_scripts/'))
-
-# #sys.path.append('/users/grespanm/KiDS_astronomaly/astronomaly/preprocessing/')
-# try:
-#     sys.path.append('/users/grespanm/TEGLIE/teglie_scripts/')
-#     import make_rgb
-# except:
-#     sys.path.append('/home/grespanm/github/TEGLIE/teglie_scripts/')
-#     base_path = os.path.join(base_path, 'github')
-
-
-
-
-pp = os.path.join(base_path,'KiDS_astronomaly/Feature_extraction')
-path_results = os.path.join(pp, 'Extracted_features')
 
 # Mapping of function objects to their names
 function_name_mapping = {
@@ -174,10 +159,10 @@ class BYOLTEGLIETest:
         self.device = self.initialize_device()
         self.learner = self.initialize_BYOL()
 
-    def generate_clean_name(self, preprocessing_steps, var, scaler):
+    def generate_clean_name(self, preprocessing_steps, var, scaler, add_info=''):
         preprocessing_names = [function_name_mapping[func] for func in preprocessing_steps]
         preprocessing_str = ','.join(preprocessing_names)
-        return f'{self.dataset_name}_features&labels_prepbefore_[{preprocessing_str}]_PCA_var_{var}_scaler_{scaler}.npz'
+        return f'DR4_{add_info}_{self.dataset_name}_features&labels_prepbefore_[{preprocessing_str}]_PCA_var_{var}_scaler_{scaler}.npz'
 
 
     def debug_dataloader(self):
@@ -383,115 +368,7 @@ class BYOLTEGLIETest:
         if return_data:
             return  DataLoader(self.transformed_dataset, batch_size=self.batch_size, shuffle=False, pin_memory=False)
         
-    
-    # def extract_features(self, loader, model, preprocessing_after_byol= None ):
-         
-    #     rep = []
-    #     labels = []
-
-    #     # batch_size = loader.batch_size if loader.batch_size is not None else 1
-
-    #     if preprocessing_after_byol is None:
-    #         preprocessing_after_byol = self.preprocessing_after_byol
-
-    #     with torch.no_grad():
-    #         for image, label in loader:
-    #             #### here preprocessing before feature extraction
-    #             if preprocessing_after_byol is not None:
-    #                 image_tmp = image.cpu().numpy().copy()
-    #                 print(np.shape(image))
-    #                 print(np.shape(image_tmp))
-    #                 for p in preprocessing_after_byol:
-    #                     image_tmp = p(image_tmp) 
-    #                 image = image_tmp
-    #             rep.append(model(image, return_embedding=True)[1])
-    #             labels.append(label)
-        
-
-    #     # Unwrapping the data
-    #     rep_tmp = []
-    #     label_tmp = []
-
-    #     for i in range(len(rep)):
-    #         for j in range(len(rep[i])):
-    #             rep_tmp.append(rep[i][j].cpu().numpy())
-    #             label_tmp.append(labels[i][j].item())
-
-    #     rep = rep_tmp
-    #     labels = label_tmp
-
-    #     return rep, labels
-
-    # def extract_features(self, data_loader, learner):
-    #     """
-    #     Extracts features from the data loader and applies preprocessing.
-
-    #     Parameters:
-    #         data_loader: PyTorch DataLoader object.
-    #         learner: Model used for feature extraction.
-
-    #     Returns:
-    #         Extracted feature set and labels.
-    #     """
-    #     imgs_test, labels_test = [], []
-    #     device = next(learner.parameters()).device  # Get the device of the model
-
-    #     total_batches = len(data_loader)
-
-    #     # Iterate over batches with progress bar
-    #     for batch_idx, batch in enumerate(tqdm(data_loader, desc="Extracting Features", unit="batch", total=total_batches)):
-    #         images, labels = batch  # Unpack batch
-
-    #         batch_features = []
-    #         batch_labels = []
-
-    #         # Iterate over each image in the batch
-    #         for i in range(len(images)):  
-    #             img = images[i].to(device)  # Send image to model's device
-    #             label = labels[i]
-
-    #             img_np = img.cpu().numpy()  # Convert to NumPy
-    #             print(np.shape(img_np))
-    #             # Apply sigma clipping only if image has 3 channels
-    #             if img_np.shape[0] == 3:  
-    #                 # If the first dimension is 3 or less, assume (C, H, W) format
-    #                 if img_np.shape[0] <= 4:  
-    #                     img_np = np.transpose(img_np, (1, 2, 0))  # Convert (C, H, W) → (H, W, C) for sigma clipping
-    #                     print(f'Before Sigma Clip: {np.shape(img_np)}')
-
-
-    #                 img_np = sigma_clipping_gray(img_np)  
-    #                 print(f'After Sigma Clip: {np.shape(img_np)}')
-
-    #                 # Convert back to (C, H, W) format for ResNet
-    #                 img_np = np.transpose(img_np, (2, 0, 1))  
-    #                 print(f'After Transpose Back for ResNet: {np.shape(img_np)}')
-
-    #             # Convert back to tensor and add batch dimension for ResNet
-    #             img_tensor = torch.tensor(img_np, dtype=torch.float32).unsqueeze(0).to(device)
-                
-    #             print(f'After Transpose Back for ResNet: {np.shape(img_tensor)}')
-
-    #             # Extract features using the learner (ResNet)
-    #             with torch.no_grad():
-    #                 features = learner(img_tensor)  # Forward pass
-
-    #             print(f'Features Extracted Shape: {features.shape}')
-
-    #             batch_features.append(features.cpu().numpy())  # Convert to NumPy and store
-    #             batch_labels.append(label.cpu().numpy())
-
-    #         imgs_test.extend(batch_features)
-    #         labels_test.extend(batch_labels)
-
-    #     # Convert lists to NumPy arrays and reshape appropriately
-    #     imgs_test = np.array(imgs_test).reshape(len(imgs_test), -1)
-    #     labels_test = np.array(labels_test).flatten()
-
-    #     print(f"Final Extracted Features Shape: {imgs_test.shape}")
-    #     print(f"Final Labels Shape: {labels_test.shape}")
-
-    #     return imgs_test, labels_test
+ 
     import matplotlib.pyplot as plt
 
         
@@ -1050,7 +927,10 @@ class BYOLTEGLIETest:
                               channels=None,
                               best_model=True,
                               load_weights=True,
-                              save=True):
+                              save=True,
+                              add_info='', 
+                              overwrite=True,
+                             name_features_fle=None):
         """
         Runs the feature extractor without batch processing, applying dimensionality reduction and saving results.
     
@@ -1067,9 +947,10 @@ class BYOLTEGLIETest:
         variance_threshold = variance_threshold or self.variance_threshold
         preprocessing_after_byol = preprocessing_after_byol or self.preprocessing_after_byol
         path_npz_rgb = path_npz_rgb or self.path_npz_rgb
-
-        # Generate a clean name for the feature file
-        name_features_fle = self.generate_clean_name(preprocessing_after_byol, variance_threshold, use_scaler)
+        
+        if name_features_fle is None:
+            # Generate a clean name for the feature file
+            name_features_fle = self.generate_clean_name(preprocessing_after_byol, variance_threshold, use_scaler, add_info=add_info)
         print(f'File will be saved with name {name_features_fle}')
         
         # Determine checkpoint path based on best_model flag
@@ -1102,19 +983,18 @@ class BYOLTEGLIETest:
             kids_id_list=kids_id_list, 
             kids_tile_list=kids_tile_list, 
             channels=channels,
-            overwrite=True
+            overwrite=overwrite
         )
-
 
 
         features = np.array(features)
         labels = np.array(labels)
-        # Remove invalid data (-1 rows)
+        # # Remove invalid data (-1 rows)
         # valid_indices = [i for i, row in enumerate(features) if not np.array_equal(row, [-1])]
         # features = features[valid_indices]
         # labels = labels[valid_indices]
     
-        # Apply PCA to reduce dimensionality
+        #Apply PCA to reduce dimensionality
         print(f"Features shape before PCA: {features.shape}")
         pca_result = run_pca(features, variance_threshold, use_scaler=use_scaler)
         print(f"Features shape after PCA: {pca_result.shape}")
@@ -1123,154 +1003,153 @@ class BYOLTEGLIETest:
 
         if save:
             # Save the reduced features and labels
-            self.save_features_npz(pca_result, labels, kids_id_list, name_features_fle)
+            self.save_features_npz(features, labels, kids_id_list, name_features_fle)
+            #self.save_features_npz(pca_result, labels, kids_id_list, name_features_fle)
             print(f'Features extracted and reduced, saved in {name_features_fle}')
         else:
             return pca_result
     
 
 
-
         # Uncomment the following line if UMAP or PCA visualization is required
         # utils_plot.plot_UMAP(pca_result, labels)
  
 
-    # def run_feature_extractor_batches(self, 
-    #                         variance_threshold=None, 
-    #                         use_scaler=False, 
-    #                         preprocessing_after_byol=None, 
-    #                         path_npz_rgb=None, 
-    #                         kids_id_list=None, 
-    #                         kids_tile_list=None, 
-    #                         channels=None, 
-    #                         batch_size=25000,
-    #                         overwrite=False,
-    #                         incremental_pca=True): 
-    #     #cahnge this to false if wou dont have enough memory!
-    #     """
-    #     Runs the feature extractor in batches, applying dimensionality reduction and saving results.
+    def run_feature_extractor_batches(self, 
+                            variance_threshold=None, 
+                            use_scaler=False, 
+                            preprocessing_after_byol=None, 
+                            path_npz_rgb=None, 
+                            kids_id_list=None, 
+                            kids_tile_list=None, 
+                            channels=None, 
+                            batch_size=100000,
+                            overwrite=False,
+                            incremental_pca=True): 
+        #cahnge this to false if wou dont have enough memory!
+        """
+        Runs the feature extractor in batches, applying dimensionality reduction and saving results.
 
-    #     Parameters:
-    #         variance_threshold (float): Variance threshold for PCA.
-    #         use_scaler (bool): Whether to use a scaler during PCA.
-    #         preprocessing_after_byol (str): Post-processing steps after BYOL.
-    #         path_npz_rgb (str): Path to the RGB .npz file.
-    #         kids_id_list (list or np.ndarray): List of KIDS IDs. If None, defaults to self.
-    #         kids_tile_list (list or np.ndarray): List of KIDS tiles. If None, defaults to self.
-    #         channels (list): List of channels (e.g., ['r', 'i', 'g']). If None, defaults to self or predefined values.
-    #         batch_size (int): Number of samples to process in each batch.
-    #     """
+        Parameters:
+            variance_threshold (float): Variance threshold for PCA.
+            use_scaler (bool): Whether to use a scaler during PCA.
+            preprocessing_after_byol (str): Post-processing steps after BYOL.
+            path_npz_rgb (str): Path to the RGB .npz file.
+            kids_id_list (list or np.ndarray): List of KIDS IDs. If None, defaults to self.
+            kids_tile_list (list or np.ndarray): List of KIDS tiles. If None, defaults to self.
+            channels (list): List of channels (e.g., ['r', 'i', 'g']). If None, defaults to self or predefined values.
+            batch_size (int): Number of samples to process in each batch.
+        """
 
-    #     variance_threshold = variance_threshold or self.variance_threshold
-    #     preprocessing_after_byol = preprocessing_after_byol or self.preprocessing_after_byol
-    #     path_npz_rgb = path_npz_rgb or self.path_npz_rgb
-    #     kids_id_list = kids_id_list or self.kids_id_list
-    #     kids_tile_list = kids_tile_list or self.kids_tile_list
-    #     channels = channels or self.channels
+        variance_threshold = variance_threshold or self.variance_threshold
+        preprocessing_after_byol = preprocessing_after_byol or self.preprocessing_after_byol
+        path_npz_rgb = path_npz_rgb or self.path_npz_rgb
+        kids_id_list = kids_id_list or self.kids_id_list
+        kids_tile_list = kids_tile_list or self.kids_tile_list
+        channels = channels or self.channels
 
-    #     # Initialize logger
-    #     # Configure logger to write to a file and console
-    #     logging.basicConfig(
-    #         level=logging.INFO,
-    #         format="%(asctime)s - %(levelname)s - %(message)s",
-    #         handlers=[
-    #             logging.FileHandler("feature_extraction.log"),  # Save to a file
-    #             logging.StreamHandler()  # Print to console
-    #         ]
-    #     )
-    #     logger = logging.getLogger(__name__)
-    #     logger.info("Starting feature extraction...")
+        # Initialize logger
+        # Configure logger to write to a file and console
+        logging.basicConfig(
+            level=logging.INFO,
+            format="%(asctime)s - %(levelname)s - %(message)s",
+            handlers=[
+                logging.FileHandler("feature_extraction.log"),  # Save to a file
+                logging.StreamHandler()  # Print to console
+            ]
+        )
+        logger = logging.getLogger(__name__)
+        logger.info("Starting feature extraction...")
 
-    #     # Load the best model checkpoint
-    #     checkpoint_path = os.path.join(self.path_models, "best_" + self.model_name + ".pt")
-    #     checkpoint = torch.load(checkpoint_path, map_location=self.device)
-    #     self.model.load_state_dict(checkpoint['model_state_dict'])
-    #     self.model.eval()  # Set the model to evaluation mode
-    #     self.model.fc = torch.nn.Identity()  # Replace the last FC layer with an Identity layer 
+        # Load the best model checkpoint
+        checkpoint_path = os.path.join(self.path_models, "best_" + self.model_name + ".pt")
+        checkpoint = torch.load(checkpoint_path, map_location=self.device)
+        self.model.load_state_dict(checkpoint['model_state_dict'])
+        self.model.eval()  # Set the model to evaluation mode
+        self.model.fc = torch.nn.Identity()  # Replace the last FC layer with an Identity layer 
 
-    #     # Generate a clean name for the feature file
-    #     name_features_fle = self.generate_clean_name(preprocessing_after_byol, variance_threshold, use_scaler)
-    #     logger.info(f"File will be saved with name {name_features_fle}")
+        # Generate a clean name for the feature file
+        name_features_fle = self.generate_clean_name(preprocessing_after_byol, variance_threshold, use_scaler)
+        logger.info(f"File will be saved with name {name_features_fle}")
 
-    #     # Evaluate the learner and extract features in batches
-    #     # self.learner = self.initialize_BYOL(self.model)
-    #     # self.learner.eval()
+        # Evaluate the learner and extract features in batches
+        # self.learner = self.initialize_BYOL(self.model)
+        # self.learner.eval()
 
 
-    #     num_samples = len(kids_id_list)
-    #     logger.info(f"Processing {num_samples} samples in batches of {batch_size}...")
+        num_samples = len(kids_id_list)
+        logger.info(f"Processing {num_samples} samples in batches of {batch_size}...")
 
-    #     for i in tqdm(range(0, num_samples, batch_size), desc="Feature extraction in batches"):
-    #         batch_ids = kids_id_list[i:i+batch_size]
-    #         batch_tiles = kids_tile_list[i:i+batch_size]
-    #         batch_file_path = self.generate_batch_file_path(batch_size, i)
+        for i in tqdm(range(0, num_samples, batch_size), desc="Feature extraction in batches"):
+            batch_ids = kids_id_list[i:i+batch_size]
+            batch_tiles = kids_tile_list[i:i+batch_size]
+            batch_file_path = self.generate_batch_file_path(batch_size, i)
             
-    #         # Check if file exists and skip if overwrite is False
-    #         if not overwrite and os.path.exists(batch_file_path):
-    #             print(f"File {batch_file_path} already exists. Skipping save as overwrite is set to False.")
-    #             continue
+            # Check if file exists and skip if overwrite is False
+            if not overwrite and os.path.exists(batch_file_path):
+                print(f"File {batch_file_path} already exists. Skipping save as overwrite is set to False.")
+                continue
     
-    #         # Extract features and labels for the batch
-    #         batch_features, batch_labels = self.get_features(
-    #             self.model, 
-    #             file_path=None,  # No need to specify file path for in-memory processing
-    #             variance_threshold=variance_threshold, 
-    #             use_scaler=use_scaler, 
-    #             path_npz_rgb=path_npz_rgb,
-    #             kids_id_list=batch_ids, 
-    #             kids_tile_list=batch_tiles, 
-    #             channels=channels,
-    #             overwrite=True
-    #         )
+            # Extract features and labels for the batch
+            batch_features, batch_labels = self.get_features(
+                self.model, 
+                file_path=None,  # No need to specify file path for in-memory processing
+                variance_threshold=variance_threshold, 
+                use_scaler=use_scaler, 
+                path_npz_rgb=path_npz_rgb,
+                kids_id_list=batch_ids, 
+                kids_tile_list=batch_tiles, 
+                channels=channels,
+                overwrite=True
+            )
 
-    #         # Save batch features and labels incrementally
+            # Save batch features and labels incrementally
           
-    #         self.save_features_npz(batch_features, batch_labels, batch_ids, batch_file_path)
-    #         logger.info(f"Batch {i//batch_size} saved to {batch_file_path}")
+            self.save_features_npz(batch_features, batch_labels, batch_ids, batch_file_path)
+            logger.info(f"Batch {i//batch_size} saved to {batch_file_path}")
             
-    #         del batch_features, batch_labels
-    #         gc.collect() 
-    #         # Monitor memory usage
-    #         memory_info = psutil.virtual_memory()
-    #         logger.info(f"Memory Usage: {memory_info.percent}%")
+            del batch_features, batch_labels
+            gc.collect() 
+            # Monitor memory usage
+            memory_info = psutil.virtual_memory()
+            logger.info(f"Memory Usage: {memory_info.percent}%")
 
-    #     # Combine and load all saved batches for PCA
-    #     logger.info("Loading all batches for PCA...")
+        # Combine and load all saved batches for PCA
+        logger.info("Loading all batches for PCA...")
 
-    #     if not incremental_pca:
+        if not incremental_pca:
         
-    #         all_features,all_labels,all_ids = [], [], []
-    #         for i in range(0, num_samples, batch_size):
-    #             batch_file_path = self.generate_batch_file_path(batch_size, i)
+            all_features,all_labels,all_ids = [], [], []
+            for i in range(0, num_samples, batch_size):
             
-    #             batch_file_path = self.generate_batch_file_path(batch_size, i)
-    #             features, labels, ids = self.load_features_npz(batch_file_path)
-    #             all_features.append(features)
-    #             all_labels.append(labels)
-    #             all_ids.append(ids)
+                batch_file_path = self.generate_batch_file_path(batch_size, i)
+                features, labels, ids = self.load_features_npz(batch_file_path)
+                all_features.append(features)
+                all_labels.append(labels)
+                all_ids.append(ids)
 
-    #         # Concatenate all features, labels, and IDs
-    #         all_features = np.vstack(all_features)
-    #         all_labels = np.hstack(all_labels)
-    #         all_ids = np.hstack(all_ids)
+            # Concatenate all features, labels, and IDs
+            all_features = np.vstack(all_features)
+            all_labels = np.hstack(all_labels)
+            all_ids = np.hstack(all_ids)
 
-    #         # Apply PCA to reduce dimensionality
-    #         logger.info(f"Features shape before PCA: {all_features.shape}")
-    #         pca_result = run_pca(all_features, variance_threshold, use_scaler=use_scaler)
+            # Apply PCA to reduce dimensionality
+            logger.info(f"Features shape before PCA: {all_features.shape}")
+            pca_result = run_pca(all_features, variance_threshold, use_scaler=use_scaler)
 
-    #         # Save the reduced features, labels, and IDs
-    #         self.save_features_npz(pca_result, all_labels, all_ids, name_features_fle)
-    #         logger.info(f"PCA results saved to {name_features_fle}")
+            # Save the reduced features, labels, and IDs
+            self.save_features_npz(pca_result, all_labels, all_ids, name_features_fle)
+            logger.info(f"PCA results saved to {name_features_fle}")
 
-    #         logger.info("Feature extraction completed.")
-    #     else:
-    #         batches_path = glob.glob('batchs*.npz')
-    #         self.compute_pca_incrementally(batches_path, variance_threshold, batch_size=batch_size, output_folder="pca_results")
-    #         logger.info("Feature extraction and PCA completed.")
+            logger.info("Feature extraction completed.")
+        else:
+            batches_path = glob.glob('batchs*.npz')
+            self.compute_pca_incrementally(batches_path, variance_threshold, batch_size=batch_size, output_folder="pca_results")
+            logger.info("Feature extraction and PCA completed.")
 
             
 
-    def compute_pca_incrementally(self, file_paths, n_components=0.98, batch_size=5000, output_folder="pca_results"):
+    def compute_pca_incrementally(self, file_paths, n_components=0.99, batch_size=100000, output_folder="pca_results"):
         """
         Compute PCA incrementally over multiple files to avoid memory overflow.
 
@@ -1293,11 +1172,9 @@ class BYOLTEGLIETest:
         logging.info("Fitting PCA incrementally...")
         for file_path in tqdm(file_paths, desc="Fitting PCA"):
             data = np.load(file_path, allow_pickle =True)
-            features = data['features']
-            labels = data['labels']
-            ids = data['ids']
-
-            all_labels.append(labels)
+            features = data['data']
+            ids = data['ID']
+            
             all_ids.append(ids)
 
             for i in range(0, features.shape[0], batch_size):
@@ -1309,9 +1186,6 @@ class BYOLTEGLIETest:
         # Second pass: Transform data and save results
         transformed_features = []
         for file_idx, file_path in enumerate(tqdm(file_paths, desc="Transforming PCA")):
-            data = np.load(file_path, allow_pickle =True)
-            features = data['features']
-
             for i in range(0, features.shape[0], batch_size):
                 batch = features[i:i+batch_size]
                 transformed_batch = ipca.transform(batch)
@@ -1322,20 +1196,159 @@ class BYOLTEGLIETest:
 
         # Save PCA-transformed features
         transformed_features = np.vstack(transformed_features)
-        all_labels = np.hstack(all_labels)
         all_ids = np.hstack(all_ids)
 
-        output_file = os.path.join(output_folder, "pca_transformed_all.npz")
+        output_file = os.path.join(output_folder, "dr4_pca_transformed_all.npz")
         self.save_features_npz(transformed_features, all_labels, all_ids, output_file)
         logging.info(f"PCA-transformed data saved to {output_file}.")
 
 
+def reformat_npz(npz_path):
+    """Loads an NPZ file, extracts keys and data, and saves it in the correct format."""
+    # Load the existing NPZ file
+    existing_data = np.load(npz_path, allow_pickle=True)
+
+    # Extract dataset keys and values
+    ids = list(existing_data.keys())  # Store the keys explicitly
+    data = [existing_data[key] for key in ids]  # Store the corresponding data
+
+    # Save in the correct format
+    np.savez(npz_path, data=data, ID=ids)
+    print(f"Reformatted {npz_path} with explicit 'ID' and 'data' fields.")
+
+
+def process_dataset(args):
+    """Helper function to read a dataset from an HDF5 file."""
+    h5_path, dataset_id = args
+    with h5py.File(h5_path, 'r') as hf:
+        return dataset_id, hf[dataset_id][:]
+
+        
+def convert_h5_to_npz(h5_path, npz_path, chunk_size=100000, num_workers=40):
+    """
+    Reads an HDF5 (.h5) file and writes its contents to a single NPZ (.npz) file in batches without overwriting.
+    
+    Parameters:
+        h5_path (str): Path to the input HDF5 file.
+        npz_path (str): Path to the output NPZ file.
+        chunk_size (int): Number of datasets to process per batch before saving.
+        num_workers (int, optional): Number of parallel workers to use.
+    """
+    if not os.path.exists(h5_path):
+        print(f"No .h5 file found at {h5_path}. Aborting.")
+        return
+    
+    num_workers = min(num_workers, mp.cpu_count())
+
+    # Load available dataset keys from the HDF5 file
+    with h5py.File(h5_path, 'r') as hf:
+        found_ids = set(hf.keys())
+
+    if not found_ids:
+        print("No datasets found in the HDF5 file.")
+        return
+
+    # Check for existing NPZ file to resume processing
+    processed_ids = set()
+    batch_files = []
+    temp_dir = os.path.dirname(npz_path)
+
+    if os.path.exists(npz_path):
+        try:
+            existing_data = np.load(npz_path, allow_pickle=True)
+            processed_ids = set(existing_data["ID"])  # Load already saved IDs
+            print(f"Resuming from existing checkpoint: {npz_path}")
+        except (KeyError, FileNotFoundError):
+            print(f"Checkpoint corrupted or missing 'ID'. Restarting from scratch.")
+
+    # Identify unprocessed IDs
+    remaining_ids = list(found_ids - processed_ids)
+
+    if not remaining_ids:
+        print("All datasets are already processed.")
+        return
+
+    # Process datasets in chunks and save each batch separately
+    for i in range(0, len(remaining_ids), chunk_size):
+        chunk_ids = remaining_ids[i:i + chunk_size]
+        batch_data = []
+        batch_ids = []
+
+        with mp.Pool(processes=num_workers) as pool:
+            for dataset_id, data in pool.imap_unordered(process_dataset, [(h5_path, id) for id in chunk_ids]):
+                batch_ids.append(dataset_id)
+                batch_data.append(data)
+
+        # Save each batch separately in a temporary NPZ file
+        batch_file = os.path.join(temp_dir, f"batches/dr4_cutouts_2_cropped_batch_{i // chunk_size}.npz")
+        np.savez(batch_file, ID=np.array(batch_ids), data=np.array(batch_data))
+        batch_files.append(batch_file)
+        print(f"Saved batch {i // chunk_size + 1} to {batch_file}")
+
+    # Merge all batch files into final NPZ
+    all_ids = []
+    all_data = []
+
+    for batch_file in batch_files:
+        batch_data = np.load(batch_file, allow_pickle=True)
+        all_ids.extend(batch_data["ID"])
+        all_data.extend(batch_data["data"])
+       # os.remove(batch_file)  # Delete batch file after merging
+
+    np.savez(npz_path, ID=np.array(all_ids), data=np.array(all_data))
+    print(f"Final NPZ saved to {npz_path}")
+
+    print(f"Finished processing all data from {h5_path} into {npz_path}")
+
+def merge_features(base_path):
+
+    
+    # Output file path
+    output_npz_path = os.path.join(base_path, "dr4_stacked_features.npz")
+    
+    # Get all NPZ files
+    all_files = glob.glob(os.path.join(base_path, "*.npz"))
+    
+    # Separate and sort cutouts_1 and cutouts_2
+    cutouts_1 = sorted([f for f in all_files if "cutouts_1" in f], key=lambda x: int(x.split("_batch_")[1].split("_")[0]))
+    cutouts_2 = sorted([f for f in all_files if "cutouts_2" in f], key=lambda x: int(x.split("_batch_")[1].split("_")[0]))
+    
+    # Merge the two lists in the correct order
+    sorted_files = cutouts_1 + cutouts_2
+    
+    # Initialize lists to store stacked data
+    all_ids = []
+    all_data = []
+    
+    # Load each batch and append
+    for file in sorted_files:
+        npz = np.load(file, allow_pickle=True)
+        all_ids.extend(npz["ids"])   # Append IDs
+        all_data.extend(npz["features"])  # Append image data
+        print(f"Loaded: {file} | Current total images: {len(all_data)}")
+    
+    # Convert lists to numpy arrays
+    all_ids = np.array(all_ids)
+    all_data = np.array(all_data)
+    
+    # Save the final stacked dataset as NPZ
+    np.savez(output_npz_path, ID=all_ids, data=all_data)
+    
+    print(f"Final stacked dataset saved to: {output_npz_path}")
+    print(f"Final shape: {all_data.shape}, Total IDs: {len(all_ids)}")
+
+    data_pca = run_pca(all_data, variance_threshold=0.99)
+
+    np.savez(os.path.join(base_path, "PCA_dr4_stacked_features_var_99.npz"), features=data_pca, ids=all_ids )
+    
 
 if __name__ == "__main__":
-    
+
+
 
     preprocessing_after_byol = [sigma_clipping_gray] 
     for seed in [4]:#range(1,6):
+        
         set_seed(seed)
         
     
@@ -1344,100 +1357,63 @@ if __name__ == "__main__":
             base_path = os.path.join(base_path, 'github')
         elif 'home/astrodust' in base_path:
             base_path = os.path.join(base_path, 'mnt','github')
+
         file_path = os.path.join(base_path, "data/BGcut_TEGLIE_subsample.csv")
-        # file_path = os.path.join(base_path, "data/BGcut_TEGLIE_subsample.csv")
-        
+
+        if not os.path.exists(file_path):
+            raise FileNotFoundError(f"File not found: {file_path}")
+                
+
+        model =  '65x65BGTEGLIE_seed_4_allTEGLIE'
+        l_r =1e-5
         print(f"🔹 File Path: {file_path}")
+        
         # Check if the file exists
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"File not found: {file_path}")
-    
-        df = pd.read_csv(file_path)
+
+        #convert_h5_to_npz(os.path.join(base_path, "data/dr4_cutouts_2_cropped.h5"), os.path.join(base_path, "data/dr4_cutouts_2_cropped.npz"))
+        #npz_list = sorted(glob.glob(os.path.join(base_path, "data/batches/dr4_cutouts_*_cropped_batch_*.npz")))
+        #convert_h5_to_npz(os.path.join(base_path, "data/dr4_cutouts_2_cropped.h5"), os.path.join(base_path, "data/dr4_cutouts_2_cropped.npz"))
         
-        # if df is None:
-        #     raise ValueError
-            
-        # variance_threshold = 0.99
-        
-        # dataset_name = '101x101BGTEGLIE_deletelater'
-        # #load_saved_model = False
-        # path_npz_rgb = os.path.join(base_path, "data/BGcut_TEGLIE_subsample.npz")
-        # byol_test = BYOLTEGLIETest( tab_kids= df,
-        #                             preprocessing_after_byol = preprocessing_after_byol, 
-        #                              variance_threshold = variance_threshold, 
-        #                              path_npz_rgb = path_npz_rgb,
-        #                            dataset_name = dataset_name,
-        #                            #load_saved_model=load_saved_model,
-        #                            project_name= 'BYOL',
-        #                            l_r=3e-4
-        #                           )
+
+        #merge_features(path_results)
+        #convert_h5_to_npz(os.path.join(base_path, "data/dr4_cutouts_2_cropped.h5"), os.path.join(base_path, "data/dr4_cutouts_2_cropped.npz"))
     
-        # # # Print Variable Values
-        # print(f"🔹 Preprocessing After BYOL: {preprocessing_after_byol}")
-        # print(f"🔹 Variance Threshold: {variance_threshold}")
-        # print(f"🔹 NPZ RGB Path: {path_npz_rgb}")
-        # print(f"🔹 Dataset Name: {dataset_name}")
-        
-        # byol_test.run_byol_training()
-        #byol_test.run_feature_extractor(best_model=False, load_weights=False )
-    
-        
-        ###########################################################################3
-        
-        # file_path_list = [os.path.join(base_path, "data/table_all_checked.csv"),
-        #                   os.path.join(base_path, "data/table_all_checked.csv"),
-        #                   os.path.join(base_path, "data/table_all_checked.csv"),
-        #                   os.path.join(base_path, "data/BGcut_TEGLIE_subsample.csv"),
-        #                  os.path.join(base_path, "data/BGcut_TEGLIE_subsample.csv")]
-    
-        # npz_list = [os.path.join(base_path, "data/all_imgs_RGB.npz"),
-        #                   os.path.join(base_path, "data/all_imgs_RGB.npz"),
-        #                   os.path.join(base_path, "data/all_imgs_RGB.npz"),
-        #                   os.path.join(base_path, "data/BGcut_TEGLIE_subsample_cropped.npz"),
-        #                  os.path.join(base_path, "data/BGcut_TEGLIE_subsample.npz")]
-    
-        # file_path_list = [  os.path.join(base_path, "data/BGcut_TEGLIE_subsample.csv"),
-        #                  os.path.join(base_path, "data/BGcut_TEGLIE_subsample.csv")]
-    
-        # npz_list = [ os.path.join(base_path, "data/BGcut_TEGLIE_subsample_cropped.npz"),
-        #                  os.path.join(base_path, "data/BGcut_TEGLIE_subsample.npz")]
-    
-    
-        # model_list = [ '101x101BGTEGLIE', '65x65BGTEGLIE']
-    
-        
-        file_path = os.path.join(base_path, "data/BGcut_TEGLIE_subsample.csv")
-        npz = os.path.join(base_path, "data/dr4_cutouts_1_cropped.h5")
-        model =  '65x65'
-        l_r =[1e-5]
-        
-        #for file_path, model, npz in zip(file_path_list, model_list,npz_list):
-        for l in l_r:
+        for a in [0]:
             byol_test=None
             # Check if the file exists
             if not os.path.exists(file_path):
                 raise FileNotFoundError(f"File not found: {file_path}")
         
-            df = pd.read_parquet(file_path)
+            df = pd.read_csv(file_path)
+
+            # #reformat_npz("data/dr4_cutouts_1_cropped.npz")
+
+
+            npz = os.path.join(base_path, "data/BGcut_TEGLIE_subsample_cropped.npz")
             
-            if df is None:
-                raise ValueError
+            #if df is None:
+            #    raise ValueError
+
+            
                 
             variance_threshold = 0.99
             dataset_name = model
             load_saved_model = False
             path_npz_rgb = os.path.join(base_path, npz)
-            model_folder = 'models'
+            model_folder = '64x64_yes_norm_50_epochs_BGTEGLIE'
             project_name = 'BYOL_lr_tests'
             continuation = False
             batch_size = 64
             preprocess_sigma_clipping = False
             normalize_to_imagenet = True
             change_last_layer =  False
-            epochs=100
+            epochs=50
             implement_patience = True
-            model_name = 'Resnet18_65x65TEGLIE_seed_4_lr_1e-05_batch_64_seed_4_2025-03-12_11-18'
-            
+            model_name = None #'Resnet18_65x65TEGLIE_seed_4_lr_1e-05_batch_64_seed_4_2025-03-12_11-18'
+
+            add_info =  'BGTEGLIE_50epochs'#os.path.splitext(os.path.basename(npz))[0] 
             
             start = time.time()
             byol_test = BYOLTEGLIETest( tab_kids= df,
@@ -1446,7 +1422,7 @@ if __name__ == "__main__":
                                         path_npz_rgb = path_npz_rgb,
                                         dataset_name = dataset_name,
                                         load_saved_model=load_saved_model,
-                                        l_r = l,
+                                        l_r = l_r,
                                         model_folder = model_folder,
                                         project_name= project_name,
                                         change_last_layer=change_last_layer,
@@ -1461,6 +1437,7 @@ if __name__ == "__main__":
         
 
             # Print Variable Values
+            # print(f"🔹 Model Name: {model_name}")
             print(f"🔹 Dataset Name: {dataset_name}")
             print(f"🔹 Batch size: {batch_size}")
             print(f"🔹 File Path: {file_path}")
@@ -1469,7 +1446,7 @@ if __name__ == "__main__":
             print(f"🔹 Variance Threshold: {variance_threshold}")
             print(f"🔹 Load Saved Model: {load_saved_model}")
             print(f"🔹 Model folder: {model_folder}")
-            print(f"🔹 Learning rate: {l}")
+            print(f"🔹 Learning rate: {l_r}")
             print(f"🔹 Project name: {project_name}")
             print(f"🔹 Continuation: {continuation}")
             print(f"🔹 Normalize to imagenet: {normalize_to_imagenet}")
@@ -1479,42 +1456,19 @@ if __name__ == "__main__":
             print(f"🔹 Patience implemented: {implement_patience}")
         
             
-            #byol_test.run_byol_training()
-            stop = time.time()
-            print(f'Running time {stop-start}')
-            start = time.time()
-            byol_test.run_feature_extractor(best_model=True, load_weights=True)
-            stop = time.time()
-            print(f'Running time {stop-start}')
-            del byol_test
+            byol_test.run_byol_training()
+            # stop = time.time()
+            # print(f'Running time {stop-start}')
+            # start = time.time()
+            ids = np.load(path_npz_rgb)['ID']
+            byol_test.run_feature_extractor(best_model=True, load_weights=True, kids_id_list = ids ,add_info=add_info, overwrite=False)
+            # stop = time.time()
+            # print(f'Running time {stop-start}')
+            # del byol_test
+            
+        # merge_features(path_results)
+    
         
             
     
-    
-    '''
-    ## if big df
-    preprocessing_after_byol = [sigma_clipping_gray]  
-    try:
-        df = pd.read_parquet('/home/grespanm/github/KiDS_astronomaly/full_sample/big_dataframe_2_half.parquet')
-    except:
-        df = pd.read_parquet('/home/astrodust/mnt/github/KiDS_astronomaly/full_sample/big_dataframe_2_half.parquet')
-    kids_id_list = df['ID'].values
-    byol_test = BYOLTEGLIETest()
-    byol_test.run_feature_extractor_batches(preprocessing_after_byol = preprocessing_after_byol, 
-                                variance_threshold=0.95, path_npz_rgb='dr4_cutouts_2.h5',
-                                kids_id_list=kids_id_list,
-                                kids_tile_list= df['KIDS_TILE'].values,
-                                incremental_pca=False )
-    
-     #byol_test.run_feature_extractor(preprocessing_after_byol = preprocessing_after_byol)
 
-    # Specify the input files and output file
-    npz_files = [
-        "pca_results/DR4_features&labels_prepbefore_[sigmaclipgray]_PCA_var_0.95_scaler_False.npz",
-        "pca_results/DR4_features&labels_prepbefore_[sigmaclipgray]_PCA_var_0.95_scaler_False_2.npz"
-    ]
-    output_file = "combined_features_labels_0.95.npz"
-
-    # Append and save
-    byol_test.append_and_save_npz(npz_files, output_file)
-    '''

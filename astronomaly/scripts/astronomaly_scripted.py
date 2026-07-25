@@ -195,7 +195,7 @@ def run_pipeline( ):
 
     print("Number of components:", features.shape[1])
 
-    if False:
+    if True:
         #### Protege
         # Initial sort using PCA
         print('protege')
@@ -236,7 +236,7 @@ def run_pipeline( ):
             anomalies.index.name = None
         print(anomalies)
 
-    if True:
+    if False:
         # Iforest pipeline object then running it
         pipeline_iforest = isolation_forest.IforestAlgorithm(
         force_rerun=True, output_dir=output_dir)
@@ -246,9 +246,6 @@ def run_pipeline( ):
         pipeline_score_converter = human_loop_learning.ScoreConverter(
             force_rerun=force_rerun, output_dir=output_dir)
         anomalies = pipeline_score_converter.run(anomalies)
-
-        anomalies.to_csv('IF.csv')
-        sys.exit()
     # change tthis if you want to open a previous session
     if False:
         try:
