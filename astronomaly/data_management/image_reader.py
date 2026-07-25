@@ -1,7 +1,11 @@
 from astropy.io import fits
 from astropy.wcs import WCS
 import sys
-sys.path.append('/home/grespanm/github/TEGLIE/teglie_scripts/')
+import os
+# `settings` comes from the TEGLIE project's teglie_scripts
+# (https://github.com/margres/TEGLIE), an external dependency not included
+# in this repo; override with the TEGLIE_SCRIPTS_DIR env var if needed.
+sys.path.append(os.environ.get("TEGLIE_SCRIPTS_DIR", "../TEGLIE/teglie_scripts"))
 import settings
 #from utils import from_fits_to_array
 import numpy as np
@@ -1126,12 +1130,14 @@ class ImageThumbnailsDataset(Dataset):
 
                     # Load only the ID arrays (memory-efficient)
 
-                    # Load precomputed ID index mapping
-                    id_to_idx = np.load("/mnt/data02/dr4_batches/id_index_map.npy", allow_pickle=True).item()
-               
+                    # Load precomputed ID index mapping -- adjust to your
+                    # local batched-cutout directory.
+                    dr4_batches_dir = os.environ.get("DR4_BATCHES_DIR", "dataset/dr4_batches")
+                    id_to_idx = np.load(os.path.join(dr4_batches_dir, "id_index_map.npy"), allow_pickle=True).item()
+
                     if idx in id_to_idx:
                         index, batch_file = id_to_idx[idx]
-                        batch_data = np.load(os.path.join("/mnt/data02/dr4_batches/",batch_file), mmap_mode='r')  # Load only the required batch
+                        batch_data = np.load(os.path.join(dr4_batches_dir, batch_file), mmap_mode='r')  # Load only the required batch
                         cutout = batch_data[index]
                         if cutout.max()<150:
                             p1, p99 = np.percentile(cutout, (1, 99))

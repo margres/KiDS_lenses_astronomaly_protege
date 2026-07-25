@@ -1,7 +1,6 @@
 import sys
-#sys.path.append("/Users/mrgr/Documents/GitHub/KiDS_astronomaly/")
-#sys.path.append('/home/grespanm/github/KiDS_astronomaly/')
-sys.path.append('/home/astrodust/mnt/github/KiDS_astronomaly/')
+import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from flask import Flask, render_template, request, Response
 import json

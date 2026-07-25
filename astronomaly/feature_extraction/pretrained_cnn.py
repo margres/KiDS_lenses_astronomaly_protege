@@ -3,8 +3,11 @@ from astronomaly.base.base_pipeline import PipelineStage
 import timm
 
 import sys, os
-sys.path.append('/home/grespanm/github/TEGLIE/teglie_scripts/')
-sys.path.append('/home/grespanm/github/zoobot/')
+# `teglie_scripts` (TEGLIE project, https://github.com/margres/TEGLIE) and
+# `zoobot` (https://github.com/mwalmsley/zoobot) are external dependencies
+# not included in this repo; override via env vars if your layout differs.
+sys.path.append(os.environ.get("TEGLIE_SCRIPTS_DIR", "../TEGLIE/teglie_scripts"))
+sys.path.append(os.environ.get("ZOOBOT_DIR", "../zoobot"))
 
 try:
     import torch
@@ -35,7 +38,8 @@ print('zoobot available', zoobot_available)
 class CNN_Features(PipelineStage):
     def __init__(self, 
                  model_choice='zoobot', 
-                 zoobot_checkpoint_location='/home/grespanm/github/KiDS_astronomaly/example_data/zoobot/effnetb0_greyscale_224px.ckpt',
+                 zoobot_checkpoint_location=os.environ.get(
+                     "ZOOBOT_CHECKPOINT", "example_data/zoobot/effnetb0_greyscale_224px.ckpt"),
                  features_file_path=None,
                  
                  **kwargs):

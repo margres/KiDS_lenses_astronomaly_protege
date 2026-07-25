@@ -15,13 +15,18 @@ hv.extension('bokeh')
 pn.extension()
 
 # ====================================================
-# CONFIGURATION
+# CONFIGURATION -- adjust these to your local data location, or set the
+# matching env vars. DR4_BATCHES_DIR holds the batched DR4 cutouts plus
+# id_index_map.npy (an ID -> (row, batch file) lookup). LENS_CSV2 is an
+# optional external candidate list (from the FiLeK/TEGLIE project,
+# https://github.com/margres/TEGLIE); leave unset to skip it.
 # ====================================================
-PREPROCESSED_DF = 'df_matched_umap.parquet'
-ML_SCORES_CSV = '/mnt/data02/astronomaly/DR4_65x65_smallbatchesnpy__dimred_pca_var_0.99_prepbefore_sigmaclipgray_GP_tradeoff_4/ml_scores.csv'
-ID_INDEX_MAP = '/mnt/data02/dr4_batches/id_index_map.npy'
+PREPROCESSED_DF = os.environ.get("UMAP_EMBEDDING_PATH", 'df_matched_umap.parquet')
+DR4_BATCHES_DIR = os.environ.get("DR4_BATCHES_DIR", "dataset/dr4_batches")
+ML_SCORES_CSV = os.environ.get("ML_SCORES_CSV", os.path.join("dataset", "ml_scores.csv"))
+ID_INDEX_MAP = os.path.join(DR4_BATCHES_DIR, "id_index_map.npy")
 LENS_CSV1 = 'lens_catalog.csv'
-LENS_CSV2 = '/home/astrodust/mnt/github/FiLeK/All_SL_candidates_grade_1.csv'
+LENS_CSV2 = os.environ.get("EXTERNAL_LENS_CSV", "")
 
 # ====================================================
 # LOAD DATA
@@ -33,7 +38,7 @@ def get_img_from_idx(idx):
     if idx not in id_to_idx:
         return None
     index, batch_file = id_to_idx[idx]
-    batch_data = np.load(os.path.join("/mnt/data02/dr4_batches/", batch_file), mmap_mode='r')
+    batch_data = np.load(os.path.join(DR4_BATCHES_DIR, batch_file), mmap_mode='r')
     return batch_data[index]
 
 print("Loading ML scores and UMAP embedding...")
@@ -52,10 +57,11 @@ df['kids_id'] = df[id_col].astype(str)
 df_matched = df.merge(df_umap, on='kids_id', how='inner')
 print(f"Matched DF shape: {df_matched.shape}")
 
-# Load lenses
-lens_df1 = pd.read_csv(LENS_CSV1)
-lens_df2 = pd.read_csv(LENS_CSV2)
-lens_ids_set = set(pd.concat([lens_df1, lens_df2])['KIDS_ID'].astype(str).unique())
+# Load lenses (LENS_CSV2 is optional; skipped if EXTERNAL_LENS_CSV isn't set)
+lens_dfs = [pd.read_csv(LENS_CSV1)]
+if LENS_CSV2:
+    lens_dfs.append(pd.read_csv(LENS_CSV2))
+lens_ids_set = set(pd.concat(lens_dfs)['KIDS_ID'].astype(str).unique())
 df_matched['is_lens'] = df_matched['kids_id'].astype(str).isin(lens_ids_set)
 df_matched['is_highlight'] = df_matched['human_label'].isin([5])
 

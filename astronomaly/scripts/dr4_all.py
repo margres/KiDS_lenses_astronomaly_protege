@@ -1,15 +1,19 @@
 import sys
+import os
 #import faulthandler
 #faulthandler.enable()
 import warnings
 warnings.filterwarnings("ignore")
 
+# CONFIG -- adjust these to your local checkouts.
+# `preprocessing`, `make_rgb`, `gen_cutouts`, `settings` below come from the
+# TEGLIE project's teglie_scripts (https://github.com/margres/TEGLIE),
+# an external dependency not included in this repo.
+TEGLIE_SCRIPTS_DIR = os.environ.get("TEGLIE_SCRIPTS_DIR", "../TEGLIE/teglie_scripts")
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-#sys.path.append('/home/grespanm/github/TEGLIE/teglie_scripts/')
-#sys.path.append('/home/grespanm/github/KiDS_astronomaly/')
-
-sys.path.append('/home/astrodust/mnt/github/TEGLIE/teglie_scripts/')
-sys.path.append('/home/astrodust/mnt/github/KiDS_astronomaly/')
+sys.path.append(TEGLIE_SCRIPTS_DIR)
+sys.path.append(REPO_ROOT)
 
 import preprocessing
 from astronomaly.data_management import image_reader
@@ -30,12 +34,8 @@ import numpy as np
 import glob
 import sys
 
-#sys.path.append('/home/grespanm/github/KiDS_astronomaly/Feature_extraction/')
-#sys.path.append('/home/grespanm/github/KiDS_astronomaly/Feature_extraction/Features/backbone/')
-
-
-sys.path.append('/home/astrodust/mnt/github/KiDS_astronomaly/Feature_extraction/')
-sys.path.append('/home/astrodust/mnt/github/KiDS_astronomaly/Feature_extraction/Features/backbone/')
+sys.path.append(os.path.join(REPO_ROOT, "Feature_extraction"))
+sys.path.append(os.path.join(REPO_ROOT, "Feature_extraction", "Features", "backbone"))
 
 # from run_byol import BYOLTEGLIETest
 # import utils_byol
@@ -45,13 +45,11 @@ sys.path.append('/home/astrodust/mnt/github/KiDS_astronomaly/Feature_extraction/
 # byol_test = BYOLTEGLIETest()
 
 
-# Root directory for data
-data_dir = '/mnt/data02/astronomaly'#settings.path_to_save_imgs
+# Root directory for data -- adjust to your local dataset location.
+data_dir = os.environ.get("KIDS_ASTRONOMALY_OUTPUT_DIR", "dataset")
 is_kids = True
 
-df_list_obj= pd.read_parquet(os.path.join('/home/astrodust/mnt/github/data','filtered_dataframe.parquet'))
-#df_list_obj= pd.read_parquet(os.path.join('/home/grespanm/github/data','big_dataframe.parquet'))
-#df_list_obj['FOLDER'] = data_dir
+df_list_obj = pd.read_parquet(os.path.join(os.environ.get("KIDS_DATA_DIR", "dataset"), "filtered_dataframe.parquet"))
 
 ## features info 
 dim_reduction = 'pca'
@@ -89,7 +87,7 @@ if not os.path.exists(output_dir):
 
 ############ creeate pca extracted features file to load
 
-path_FE ='/home/astrodust/mnt/github/data' #"/mnt/data02/static_challenge"
+path_FE = os.environ.get('KIDS_DATA_DIR', 'dataset')
 name_features = 'dr4_stacked_features_var_99.npz'
 
 felab = np.load(os.path.join(path_FE, name_features), allow_pickle=True)
@@ -172,7 +170,7 @@ def run_pipeline():
 
     if False:
         sorted_features = features.sort_values(features.columns[0])
-        df_hq_kids = pd.read_csv('/home/grespanm/github/data/kids_in_all_checked.csv')
+        df_hq_kids = pd.read_csv(os.path.join(os.environ.get('KIDS_DATA_DIR', 'dataset'), 'kids_in_all_checked.csv'))
         selected_inds = df_hq_kids['KIDS_ID_1']
         anomalies = pd.DataFrame(
             [0]*len(sorted_features),

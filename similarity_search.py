@@ -147,10 +147,12 @@ def build_neighbors_json_for_queries(
 if __name__ == "__main__":
     # df: expert-graded candidates (columns "ID", "origin", "final_grade")
     # df_full: the full sample, with an "ID" column
-    # features: PCA-reduced BYOL embedding, indexed by ID, columns "0".."N"
+    # features: the full ~3.7M-galaxy PCA-reduced BYOL feature space, indexed
+    #   by ID, columns "0".."23" -- NOT included in data/ (it's ~420MB
+    #   compressed; see README). Point this at your own copy to run this.
     df = pd.read_csv("data/expert_grades.csv")
     df_full = pd.read_parquet("data/umap_embedding.parquet")
-    features = pd.read_parquet("data/pca_features.parquet")
+    features = pd.read_parquet("path/to/PCA_Decomposer_output.parquet")
 
     df_grade_a = df[(df["origin"].str.contains("AL", na=False)) & (df["final_grade"] == "A")].reset_index(drop=True)
     build_neighbors_json_for_queries(

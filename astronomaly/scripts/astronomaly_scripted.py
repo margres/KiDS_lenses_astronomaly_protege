@@ -5,12 +5,13 @@ import os
 import warnings
 warnings.filterwarnings("ignore")
 
-user = os.path.expanduser("~") 
-
-if 'home/grespanm' in user:
-    base_path = os.path.join(user, 'github')
-elif 'home/astrodust' in user:
-    base_path = os.path.join(user, 'mnt','github') 
+# base_path is this repo's parent directory (../TEGLIE, ../KiDS_astronomaly
+# are expected to be sibling checkouts); override with the KIDS_BASE_PATH
+# env var if your layout differs.
+base_path = os.environ.get(
+    "KIDS_BASE_PATH",
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
+)
 
 sys.path.append(f'{base_path}/TEGLIE/teglie_scripts/')
 sys.path.append(f'{base_path}/KiDS_astronomaly/')
@@ -44,11 +45,8 @@ np.random.seed(42)
 #byol_test = BYOLTEGLIETest()
 
 
-# Root directory for data
-data_dir = '/home/astrodust/mnt/Data/KiDS_cutouts/GAMA_astronomaly_output'
- #'/home/grespanm/Data/KiDS_cutouts/GAMA_astronomaly_output'
-#'/home/grespanm/github/KiDS_astronomaly/test_scripting_astronomaly/'
-#settings.path_to_save_imgs
+# Root directory for data -- adjust to your local dataset location.
+data_dir = os.environ.get("KIDS_ASTRONOMALY_OUTPUT_DIR", "dataset")
 is_kids = True
 
 
@@ -73,10 +71,6 @@ vis= 'umap'
 
 path_FE = f'{base_path}/KiDS_astronomaly/Feature_extraction/FE_results'
 
-#df_list_obj= pd.read_csv(os.path.join(base_path ,'KiDS_astronomaly/final_labels_corrected_coord.csv'))
-
-
-# base_path = "/home/astrodust/mnt/github/"
 df_list_obj = pd.read_csv(os.path.join(base_path, "data/BGcut_TEGLIE_subsample.csv"))
 
 

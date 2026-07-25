@@ -139,7 +139,6 @@ def plot_umap_colored_with_overlays(
 if __name__ == "__main__":
     umap_df = pd.read_parquet("data/umap_embedding.parquet")
     grades = pd.read_csv("data/expert_grades.csv")
-    features = pd.read_parquet("data/pca_features.parquet")
 
     grades["ID"] = grades["ID"].astype(str).str.strip()
     umap_df["ID"] = umap_df["ID"].astype(str).str.strip()
@@ -147,9 +146,16 @@ if __name__ == "__main__":
     df["origin_upd"] = df["origin_upd"].fillna("")
     df["in_previous_searches"] = df["origin_upd"].str.contains("|".join(KNOWN_TAGS), na=False)
 
-    # 10 initial AL seeds: evenly spaced along the first PCA component
-    sorted_features = features.sort_values(features.columns[0])
-    seed_idx = np.linspace(0, len(sorted_features) - 1, 10, dtype="int")
-    selected_inds = sorted_features.index[seed_idx]
+    # The 10 initial AL seeds: evenly spaced along the first component of the
+    # full ~3.7M-galaxy PCA feature space (that file is ~420MB and not
+    # included here; these IDs are its deterministic result, confirmed
+    # present in umap_embedding.parquet).
+    selected_inds = [
+        "KiDSDR4 J231038.033-331053.44", "KiDSDR4 J032731.259-282734.88",
+        "KiDSDR4 J112606.681-002712.26", "KiDSDR4 J230154.051-304255.93",
+        "KiDSDR4 J010651.081-331336.28", "KiDSDR4 J084530.504-011445.41",
+        "KiDSDR4 J003621.624-302236.42", "KiDSDR4 J021226.879-333110.18",
+        "KiDSDR4 J002514.555-315235.56", "KiDSDR4 J005945.108-311710.21",
+    ]
 
     plot_umap_colored_with_overlays(df, selected_inds, outfile="umap_with_arrows.png")

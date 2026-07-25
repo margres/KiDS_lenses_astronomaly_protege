@@ -9,12 +9,9 @@ from astronomaly.frontend.interface import Controller
  
 import time
 
-user = os.path.expanduser("~") 
-if 'home/grespanm' in user:
-    base_path = os.path.join(user, 'github')
-elif 'home/astrodust' in user:
-    base_path = os.path.join(user, 'mnt','github') 
-
+# base_path is this repo's parent directory; override with the
+# KIDS_BASE_PATH env var if your layout differs.
+base_path = os.environ.get("KIDS_BASE_PATH", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Add the astronomaly module path
 sys.path.append(f'{base_path}/KiDS_astronomaly/')
@@ -197,10 +194,9 @@ scores = ['score', 'acquisition']  # Example score keys
 if __name__ == "__main__":
 
     pipeline_file = f'{base_path}/KiDS_astronomaly/astronomaly/scripts/astronomaly_scripted.py'
-    # Root directory for data
-    data_dir = '/home/astrodust/mnt/github'
-    #'/home/astrodust/mnt/Data/KiDS_cutouts/GAMA_astronomaly_output'
-    
+    # Root directory for data -- adjust to your local dataset location.
+    data_dir = os.environ.get("KIDS_ASTRONOMALY_OUTPUT_DIR", base_path)
+
     # Loop through all combinations of batch_sizes and scores
     for batch, score in itertools.product(batch_sizes, scores):
         if score == 'score':

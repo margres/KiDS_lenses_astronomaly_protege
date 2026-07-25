@@ -8,6 +8,14 @@ classification and figures.
 
 **Candidate catalogues:** [10.5281/zenodo.19552016](https://doi.org/10.5281/zenodo.19552016)
 
+**Built on Astronomaly:** the active-learning engine in `astronomaly/` is a
+modified copy of [MichelleLochner/astronomaly](https://github.com/MichelleLochner/astronomaly)
+(Lochner & Bassett 2021; PROTEGE: Lochner et al. 2024), the general-purpose
+human-in-the-loop anomaly detection framework this work applies to strong
+lens discovery for the first time. Most of the code in that folder is
+theirs, not ours — see `astronomaly/LICENSE` (BSD 3-Clause) and the note
+below on what was added/changed for this paper.
+
 ## Abstract
 
 Strong gravitational lenses (SGLs) are rare systems whose discovery currently
@@ -52,18 +60,32 @@ on simulations and enabling the discovery of a diverse population of SGLs.
    front-end (step 2).
 
 2. **Active-learning search (`astronomaly/`)** — the `Astronomaly:Protege`
-   active-learning framework (Lochner et al. 2021, 2024). We use its AL loop,
-   Gaussian Process scoring, and labelling front-end; feature extraction and
-   preprocessing are supplied independently (step 1 above, using `run_byol.py`
-   rather than Protege's own BYOL implementation).
+   active-learning framework (Lochner et al. 2021, 2024), vendored here with
+   the modifications used for this paper: KiDS-specific FITS/RGB data
+   loading (`data_management/image_reader.py`) and the Gaussian Process
+   scoring/EI acquisition described in paper Sec. "User interest prediction
+   with Gaussian Processes" (`anomaly_detection/gaussian_process.py`). We use
+   its AL loop, GP scoring, and labelling front-end; feature extraction and
+   preprocessing are supplied independently (step 1 above, using
+   `run_byol.py` rather than Protege's own BYOL implementation).
    `astronomaly/scripts/dr4_all.py` and `astronomaly/scripts/astronomaly_scripted.py`
-   are the entry points used to run the AL loop, first on the evaluation
-   sample to tune hyperparameters, then on the full ~3.7M-galaxy DR4 sample.
+   are the user-written entry points (not modifications to the library
+   itself) that run the AL loop, first on the evaluation sample to tune
+   hyperparameters, then on the full ~3.7M-galaxy DR4 sample.
 
-3. **Hyperparameter evaluation (`notebooks/Recalls_51k_automatic.ipynb`)** —
-   compares AL configurations (batch size, exploration parameter tau, scoring
-   strategy: trained vs. acquisition score) against known-lens recovery on
-   the evaluation sample. Produces the recall-vs-rank and tau-sweep figures.
+3. **Hyperparameter evaluation (`plot_recall_figures.py`)** — compares AL
+   configurations (batch size, exploration parameter tau, scoring strategy:
+   trained vs. acquisition score) against known-lens recovery on the
+   evaluation sample. Produces the recall-vs-rank figure (Fig.
+   "recall_side_by_side") and the tau-sweep figure (Fig. "tau_plot"), reading
+   the `ml_scores_<n>*.csv` / `<recalls_filename>_<n>.npz` files each AL run
+   (from step 2) writes into its own output folder. Extracted from the
+   original analysis notebook, keeping only the recall-calculation
+   (`recall`, `recall_HQ`, `create_recall_files`) and plotting
+   (`plot_from_different_folders_fixed_n`, `plot_parameter_scan_fixed_n`)
+   code actually used for the paper figures — verified by re-running it
+   against the original run folders and confirming a pixel-for-pixel match
+   to the published figures.
 
 4. **Similarity search (`similarity_search.py`, `interactive_umap_panel.py`)**
    — for each grade A/B candidate found by AL, `similarity_search.py`
@@ -106,25 +128,24 @@ on simulations and enabling the discovery of a diverse population of SGLs.
    are highlighted in the display. All candidates identified this way are
    then re-evaluated for consistency, as described in the paper.
 
-   Note: the `data/pca_features.parquet` bundled here is the ~51k
-   evaluation-sample feature space (used for the hyperparameter tuning in
-   step 3), not the full ~3.7M-galaxy DR4 feature space the paper's actual
-   similarity search and full-DR4 initial AL seed points (step 5) were
-   computed against -- that file is far larger and wasn't available outside
-   the original compute environment. The code above is the exact logic used;
-   results/seed points reproduced against the bundled file are illustrative
-   of the method, not a byte-for-byte match to the paper's exact
-   neighbours/seeds.
+   Note: the full ~3.7M-galaxy PCA feature space (`PCA_Decomposer_output.parquet`,
+   3,695,703 objects x 24 components, ~420MB compressed) this actually
+   searched over is not included here — too large for this repo. The
+   function above is the exact, verified logic (tested against the real
+   data); point `features` at your own copy of that file to run it at full
+   scale.
 
 5. **UMAP projection (`plot_umap.py`, `data/`)** — the full-sample UMAP
    embedding coloured by trained score, with known and newly found A/B
    candidates overlaid (the "umap_with_arrows" figure). Extracted from the
    results notebook as a standalone, runnable script, with the data it needs
    included in `data/`: `umap_embedding.parquet` (ID, UMAP1/2, trained score,
-   human label for the full ~3.7M-galaxy sample), `pca_features.parquet`
-   (the PCA-reduced BYOL feature space, used to reproduce the 10 initial AL
-   seed points), and `expert_grades.csv` (final grades and origin per
-   candidate). The "farthest known lenses" annotation arrows in the paper
+   human label for the full ~3.7M-galaxy sample) and `expert_grades.csv`
+   (final grades and origin per candidate). The 10 initial AL seed IDs are
+   hardcoded in the script — they're the deterministic result of sorting the
+   full PCA feature space (above) along its first component, confirmed
+   present in `umap_embedding.parquet`, so no need to ship that large file
+   just for this. The "farthest known lenses" annotation arrows in the paper
    figure require a separate NN-distance analysis and are not reproduced
    here (`df_far_umap=None`); the rest of the figure is exact.
 
@@ -145,7 +166,18 @@ not generated, for this analysis are likewise not included here.
 
 ## Requirements
 
-`astronomaly` (this repo vendors the version used, with the BYOL/PCA
-extensions described in the paper), PyTorch, `byol-pytorch`, `kornia`,
-scikit-learn, UMAP-learn, pandas, and (for the interactive NN interface)
-`panel`/`bokeh`.
+`astronomaly` (this repo vendors the version used, with the modifications
+described above), PyTorch, `byol-pytorch`, `kornia`, scikit-learn,
+UMAP-learn, pandas, `seaborn` (for `plot_recall_figures.py`), and (for the
+interactive NN interface) `panel`/`bokeh`/`datashader`/`holoviews`.
+
+## Environment variables
+
+Several scripts read local-data paths from environment variables instead of
+hardcoding them (see comments in each file for defaults): `KIDS_BASE_PATH`,
+`KIDS_DATA_DIR`, `KIDS_ASTRONOMALY_OUTPUT_DIR`, `DR4_BATCHES_DIR`,
+`TEGLIE_SCRIPTS_DIR`, `ZOOBOT_DIR`, `ZOOBOT_CHECKPOINT`, `ML_SCORES_CSV`,
+`UMAP_EMBEDDING_PATH`, `EXTERNAL_LENS_CSV`. `teglie_scripts`
+([TEGLIE](https://github.com/margres/TEGLIE)) and
+[`zoobot`](https://github.com/mwalmsley/zoobot) are external dependencies
+referenced by a few files but not included in this repo.
