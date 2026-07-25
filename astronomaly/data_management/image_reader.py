@@ -1,30 +1,36 @@
 from astropy.io import fits
 from astropy.wcs import WCS
-import sys
-import os
-# `settings` comes from the TEGLIE project's teglie_scripts
-# (https://github.com/margres/TEGLIE), an external dependency not included
-# in this repo; override with the TEGLIE_SCRIPTS_DIR env var if needed.
-sys.path.append(os.environ.get("TEGLIE_SCRIPTS_DIR", "../TEGLIE/teglie_scripts"))
-import settings
-#from utils import from_fits_to_array
+import matplotlib.image as mpimg
 import numpy as np
 import os
 import tracemalloc
 import pandas as pd
 import matplotlib as mpl
 import io
-from skimage.transform import resize
+try:
+    from skimage.transform import resize as _skimage_resize
+
+    def resize(image, output_shape, anti_aliasing=True, **kwargs):
+        return _skimage_resize(image, output_shape,
+                                anti_aliasing=anti_aliasing, **kwargs)
+except ImportError:
+    import cv2 as _cv2
+
+    def resize(image, output_shape, anti_aliasing=True, **kwargs):
+        """cv2 fallback when skimage is not installed."""
+        h, w = output_shape[:2]
+        interp = _cv2.INTER_AREA if anti_aliasing else _cv2.INTER_NEAREST
+        resized = _cv2.resize(image, (w, h), interpolation=interp)
+        return resized
 import cv2
 from astronomaly.base.base_dataset import Dataset
 from astronomaly.base import logging_tools
 from astronomaly.utils import utils
-import make_rgb
 mpl.use('Agg')
 from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas  # noqa: E402, E501
 import matplotlib.pyplot as plt  # noqa: E402
 import pickle
-import h5py
+
 
 def change_specialcharacters(string):
     return string.replace('KIDS', 'KiDS_DR4.0').replace('.', 'p').replace('-', 'm').rstrip(' ')
@@ -50,50 +56,15 @@ def convert_array_to_image(arr, plot_cmap='viridis', interpolation='bicubic'):
         Object ready to be passed directly to the frontend
     """
     with mpl.rc_context({'backend': 'Agg'}):
-        #print(arr.shape)
-        #if len(arr.shape)==2:
-            # if greyscale plot just that
         fig = plt.figure(figsize=(1, 1), dpi=4 * arr.shape[1])
         ax = plt.Axes(fig, [0., 0., 1., 1.])
         ax.set_axis_off()
         fig.add_axes(ax)
         plt.imshow(arr, cmap=plot_cmap, origin='lower',
-                interpolation=interpolation)
+                   interpolation=interpolation)
         output = io.BytesIO()
         FigureCanvas(fig).print_png(output)
         plt.close(fig)
-        '''
-        else:
-            #if 3 bands plot r band and rgb
-            fig = plt.figure(figsize=(1, 1), dpi=6 * arr.shape[1])
-            
-            
-            #code to have more than one image shown
-            #ax1 = fig.add_subplot(1, 2, 1)
-            #r band #np.rot90(arr[:,:,0]),
-            #ax1.imshow(arr[:,:,0], 
-            #            cmap=plot_cmap, origin='lower', interpolation=interpolation)
-            #ax1.set_axis_off()
-            #ax2 = fig.add_subplot(1, 2, 2)
-            #rgb
-            #ax2.imshow(make_rgb.make_rgb_one_image(arr, return_img=True),
-            #            cmap=plot_cmap, origin='lower', interpolation=interpolation)
-            #ax2.set_axis_off()
-            
-            ## code ot use if you load more channels:
-            #plt.imshow(make_rgb.make_rgb_one_image(arr, return_img=True),
-            #            origin='lower', interpolation=interpolation)
-
-            plt.imshow(arr)
-            print(arr)
-            plt.axis('off')
-            output = io.BytesIO()
-            FigureCanvas(fig).print_png(output)
-            plt.close(fig)
-        '''        
-
-    
-
 
     return output
 
@@ -121,7 +92,6 @@ def apply_transform(cutout, transform_function):
             cutout = new_cutout
         except TypeError:  # Simple way to test if there's only one function
             cutout = transform_function(cutout)
-    #print(np.shape(cutout))
     return cutout
 
 
@@ -185,11 +155,7 @@ class AstroImage:
             if self.fits_index is None:
                 for i in range(len(hdul)):
                     self.fits_index = i
-                    # snap1 = tracemalloc.take_snapshot()
                     dat = hdul[self.fits_index].data
-                    # snap2 = tracemalloc.take_snapshot()
-                    # diff = snap2.compare_to(snap1, 'lineno')
-                    # print(diff[0].size_diff)
                     if dat is not None:
                         if len(dat.shape) > 2:
                             dat = dat[0][0]
@@ -253,7 +219,6 @@ class AstroImage:
 
         """
         s1 = self.filenames[0].split(os.path.sep)[-1]
-        # extension = s1.split('.')[-1]
         return s1
 
     def get_coords(self, x, y):
@@ -283,7 +248,7 @@ class ImageDataset(Dataset):
                  band_prefixes=[], bands_rgb={},
                  transform_function=None, display_transform_function=None,
                  plot_square=False, catalogue=None,
-                 plot_cmap='hot', 
+                 plot_cmap='hot',
                  display_interpolation=None,
                  **kwargs):
         """
@@ -294,7 +259,7 @@ class ImageDataset(Dataset):
         ----------
         filename : str
             If a single file (of any time) is to be read from, the path can be
-            given using this kwarg. 
+            given using this kwarg.
         directory : str
             A directory can be given instead of an explicit list of files. The
             child class will load all appropriate files in this directory.
@@ -303,19 +268,19 @@ class ImageDataset(Dataset):
             explicitly given.
         output_dir : str
             The directory to save the log file and all outputs to. Defaults to
-            './' 
+            './'
         fits_index : integer, optional
             If these are fits files, specifies which HDU object in the list to
             work with
         window_size : int, tuple or list, optional
-            The size of the cutout in pixels. If an integer is provided, the 
-            cutouts will be square. Otherwise a list of 
+            The size of the cutout in pixels. If an integer is provided, the
+            cutouts will be square. Otherwise a list of
             [window_size_x, window_size_y] is expected.
         window_shift : int, tuple or list, optional
-            The size of the window shift in pixels. If the shift is less than 
-            the window size, a sliding window is used to create cutouts. This 
-            can be particularly useful for (for example) creating a training 
-            set for an autoencoder. If an integer is provided, the shift will 
+            The size of the window shift in pixels. If the shift is less than
+            the window size, a sliding window is used to create cutouts. This
+            can be particularly useful for (for example) creating a training
+            set for an autoencoder. If an integer is provided, the shift will
             be the same in both directions. Otherwise a list of
             [window_shift_x, window_shift_y] is expected.
         display_image_size : None or int
@@ -325,28 +290,28 @@ class ImageDataset(Dataset):
             be downsampled. If None, will default to the existing width of the
             image.
         display_interpolation : None or str
-            Passed to matplotlib imshow. If you are displaying images at a 
+            Passed to matplotlib imshow. If you are displaying images at a
             similar size to their native resolution interpolation isn't usually
-            necessary. But if they are being upsampled with a larger 
-            display_image_size, 'bicubic' will allow for a smoother looking 
+            necessary. But if they are being upsampled with a larger
+            display_image_size, 'bicubic' will allow for a smoother looking
             image.
         adaptive_sizing : Boolean, optional
-            Allows the size of the window to be adapted based on the size of 
-            the object. Requires an "obj_size" column in the catalogue. This 
+            Allows the size of the window to be adapted based on the size of
+            the object. Requires an "obj_size" column in the catalogue. This
             should be the desired window width in pixels. Note that a minimum
             window size can also be provided to provide a lower limit for the
             adaptive sizing. We currently only support a single number for
-            the size so all cutouts will be square. The different sized images 
+            the size so all cutouts will be square. The different sized images
             will be resized into window_size.
         min_window_size : int, optional
             When used with adapative_sizing, this provides a lower limit for
-            the window size (to avoid tiny sources made of very few pixels 
+            the window size (to avoid tiny sources made of very few pixels
             being blown up). Default is 128 pixels, set to 0 to allow all sizes
         band_prefixes : list
             Allows you to specify a prefix for an image which corresponds to a
             band identifier. This has to be a prefix and the rest of the image
             name must be identical in order for Astronomaly to detect these
-            images should be stacked together. 
+            images should be stacked together.
         bands_rgb : Dictionary
             Maps the input bands (in separate folders) to rgb values to allow
             false colour image plotting. Note that here you can only select
@@ -354,15 +319,15 @@ class ImageDataset(Dataset):
             in band_prefixes. The dictionary should have 'r', 'g' and 'b' as
             keys with the band prefixes as values.
         transform_function : function or list, optional
-            The transformation function or list of functions that will be 
-            applied to each cutout. The function should take an input 2d array 
-            (the cutout) and return an output 2d array. If a list is provided, 
+            The transformation function or list of functions that will be
+            applied to each cutout. The function should take an input 2d array
+            (the cutout) and return an output 2d array. If a list is provided,
             each function is applied in the order of the list.
         catalogue : pandas.DataFrame or similar
             A catalogue of the positions of sources around which cutouts will
             be extracted. Note that a cutout of size "window_size" will be
             extracted around these positions and must be the same for all
-            sources. 
+            sources.
         plot_square : bool, optional
             If True this will add a white border indicating the boundaries of
             the original cutout when the image is displayed in the webapp.
@@ -374,19 +339,19 @@ class ImageDataset(Dataset):
         """
 
         super().__init__(fits_index=fits_index, window_size=window_size,
-                         window_shift=window_shift,
-                         display_image_size=display_image_size,
-                         adaptive_sizing=adaptive_sizing,
-                         min_window_size=min_window_size,
-                         band_prefixes=band_prefixes, bands_rgb=bands_rgb,
-                         transform_function=transform_function,
-                         display_transform_function=display_transform_function,
-                         plot_square=plot_square, catalogue=catalogue,
-                         plot_cmap=plot_cmap,
-                         display_interpolation=display_interpolation,
-                         **kwargs)
+                          window_shift=window_shift,
+                          display_image_size=display_image_size,
+                          adaptive_sizing=adaptive_sizing,
+                          min_window_size=min_window_size,
+                          band_prefixes=band_prefixes, bands_rgb=bands_rgb,
+                          transform_function=transform_function,
+                          display_transform_function=display_transform_function,
+                          plot_square=plot_square, catalogue=catalogue,
+                          plot_cmap=plot_cmap,
+                          display_interpolation=display_interpolation,
+                          **kwargs)
         self.known_file_types = ['fits', 'fits.fz', 'fits.gz',
-                                 'FITS', 'FITS.fz', 'FITS.gz']
+                                  'FITS', 'FITS.fz', 'FITS.gz']
         self.data_type = 'image'
 
         images = {}
@@ -409,15 +374,14 @@ class ImageDataset(Dataset):
 
             for k in bands_files.keys():
                 extension = k.split('.')[-1]
-                # print(k, extension)
                 if extension == 'fz' or extension == 'gz':
                     extension = '.'.join(k.split('.')[-2:])
                 if extension in self.known_file_types:
                     try:
                         astro_img = AstroImage(bands_files[k],
-                                               file_type=extension,
-                                               fits_index=fits_index,
-                                               name=k)
+                                                file_type=extension,
+                                                fits_index=fits_index,
+                                                name=k)
                         images[k] = astro_img
 
                     except Exception as e:
@@ -443,8 +407,8 @@ class ImageDataset(Dataset):
                 if extension in self.known_file_types:
                     try:
                         astro_img = AstroImage([f],
-                                               file_type=extension,
-                                               fits_index=fits_index)
+                                                file_type=extension,
+                                                fits_index=fits_index)
                         images[astro_img.name] = astro_img
                     except Exception as e:
                         msg = "Cannot read image " + f + "\n \
@@ -485,7 +449,7 @@ class ImageDataset(Dataset):
                 err_msg = ("To use adaptive sizing, a catalogue must be "
                            "provided with a 'obj_size' column.")
                 logging_tools.log(err_msg, level='ERROR')
-                raise(ValueError(err_msg))
+                raise (ValueError(err_msg))
 
         self.adaptive_sizing = adaptive_sizing
         self.min_window_size = min_window_size
@@ -515,8 +479,8 @@ class ImageDataset(Dataset):
         if 'original_image' in self.metadata.columns:
             for img in np.unique(self.metadata.original_image):
                 if img not in images.keys():
-                    logging_tools.log('Image ' + img + """ found in catalogue 
-                        but not in provided image data. Removing from 
+                    logging_tools.log('Image ' + img + """ found in catalogue
+                        but not in provided image data. Removing from
                         catalogue.""", level='WARNING')
                     msk = self.metadata.original_image == img
                     self.metadata.drop(self.metadata.index[msk], inplace=True)
@@ -539,11 +503,11 @@ class ImageDataset(Dataset):
             # Remember, numpy array index of [row, column]
             # corresponds to [y, x]
             xvals = np.arange(self.window_size_x // 2,
-                              img_shape[1] - self.window_size_x // 2,
-                              self.window_shift_x)
+                               img_shape[1] - self.window_size_x // 2,
+                               self.window_shift_x)
             yvals = np.arange(self.window_size_y // 2,
-                              img_shape[0] - self.window_size_y // 2,
-                              self.window_shift_y)
+                               img_shape[0] - self.window_size_y // 2,
+                               self.window_shift_y)
             X, Y = np.meshgrid(xvals, yvals)
 
             x_coords = X.ravel()
@@ -559,7 +523,7 @@ class ImageDataset(Dataset):
                 'dec': dec,
                 'peak_flux': [-1] * len(ra)})
             self.metadata = pd.concat((self.metadata, new_df),
-                                      ignore_index=True)
+                                       ignore_index=True)
         self.metadata.index = self.metadata.index.astype('str')
         print('A catalogue of ', len(self.metadata), 'cutouts has been \
                created.')
@@ -571,7 +535,7 @@ class ImageDataset(Dataset):
             if len(self.images) > 1:
                 logging_tools.log("""If multiple fits images are used the
                                   original_image column must be provided in
-                                  the catalogue to identify which image the 
+                                  the catalogue to identify which image the
                                   source belongs to.""",
                                   level='ERROR')
 
@@ -736,10 +700,6 @@ class ImageDataset(Dataset):
         else:
             shp = [tot_size_y, tot_size_x]
         cutout = np.zeros(shp)
-        # cutout[ystart - ymin:tot_size_y - (ymax - yend),
-        #        xstart - xmin:tot_size_x - (xmax - xend)] = img[ystart:yend,
-        #
-        #                                      xstart:xend]
 
         img_data = this_image.get_image_data(ystart, yend, xstart, xend)
         cutout[ystart - ymin:yend - ymin,
@@ -787,26 +747,26 @@ class ImageDataset(Dataset):
             cutout = resize(cutout, new_shape, anti_aliasing=True)
 
         return convert_array_to_image(cutout, plot_cmap=self.plot_cmap,
-                                      interpolation=self.display_interpolation)
+                                       interpolation=self.display_interpolation)
 
 
 class ImageThumbnailsDataset(Dataset):
-    def __init__(self, display_image_size=None, display_interpolation=None, 
+    def __init__(self, display_image_size=None, display_interpolation=None,
                  transform_function=None,
                  display_transform_function=None, fits_format=False,
                  catalogue=None, check_corrupt_data=False,
                  additional_metadata=None, df_kids=None, type_plot_display=None,
-                **kwargs):
+                 **kwargs):
         """
-        Read in a set of images that have already been cut into thumbnails. 
-        This would be uncommon with astronomical data but is needed to read a 
+        Read in a set of images that have already been cut into thumbnails.
+        This would be uncommon with astronomical data but is needed to read a
         dataset like galaxy zoo. Inherits from Dataset class.
 
         Parameters
         ----------
         filename : str
             If a single file (of any time) is to be read from, the path can be
-            given using this kwarg. 
+            given using this kwarg.
         directory : str
             A directory can be given instead of an explicit list of files. The
             child class will load all appropriate files in this directory.
@@ -822,15 +782,15 @@ class ImageThumbnailsDataset(Dataset):
             be downsampled. If None, will default to the existing width of the
             image.
         display_interpolation : None or str
-            Passed to matplotlib imshow. If you are displaying images at a 
+            Passed to matplotlib imshow. If you are displaying images at a
             similar size to their native resolution interpolation isn't usually
-            necessary. But if they are being upsampled with a larger 
-            display_image_size, 'bicubic' will allow for a smoother looking 
+            necessary. But if they are being upsampled with a larger
+            display_image_size, 'bicubic' will allow for a smoother looking
             image.
         transform_function : function or list, optional
-            The transformation function or list of functions that will be 
-            applied to each cutout. The function should take an input 2d array 
-            (the cutout) and return an output 2d array. If a list is provided, 
+            The transformation function or list of functions that will be
+            applied to each cutout. The function should take an input 2d array
+            (the cutout) and return an output 2d array. If a list is provided,
             each function is applied in the order of the list.
         fits_format : boolean
             Set to True if the cutouts are in fits format (as opposed to jpeg
@@ -839,27 +799,27 @@ class ImageThumbnailsDataset(Dataset):
             A catalogue of the positions of sources around which cutouts will
             be extracted. Note that a cutout of size "window_size" will be
             extracted around these positions and must be the same for all
-            sources. 
+            sources.
         """
 
         super().__init__(transform_function=transform_function,
-                         display_image_size=display_image_size, 
-                         display_interpolation=display_interpolation,
-                         catalogue=catalogue,
-                         fits_format=fits_format,
-                         check_corrupt_data=check_corrupt_data,
-                         display_transform_function=display_transform_function,
-                         additional_metadata=additional_metadata,
-                         df_kids= df_kids, 
-                         type_plot_display = type_plot_display,
-                         **kwargs)
+                          display_image_size=display_image_size,
+                          display_interpolation=display_interpolation,
+                          catalogue=catalogue,
+                          fits_format=fits_format,
+                          check_corrupt_data=check_corrupt_data,
+                          display_transform_function=display_transform_function,
+                          additional_metadata=additional_metadata,
+                          df_kids=df_kids,
+                          type_plot_display=type_plot_display,
+                          **kwargs)
 
         self.data_type = 'image'
         self.known_file_types = ['png', 'jpg', 'jpeg', 'bmp', 'tif', 'tiff',
-                                 'fits', 'fits.fz', 'fits.gz', 'FITS',
-                                 'FITS.fz', 'FITS.gz'
-                                 ]
-        
+                                  'fits', 'fits.fz', 'fits.gz', 'FITS',
+                                  'FITS.fz', 'FITS.gz'
+                                  ]
+
         self.transform_function = transform_function
         self.check_corrupt_data = check_corrupt_data
 
@@ -878,20 +838,20 @@ class ImageThumbnailsDataset(Dataset):
         self.display_interpolation = display_interpolation
         self.fits_format = fits_format
         self.is_kids = is_kids
-        self.type_plot_display =  type_plot_display 
-       
+        self.type_plot_display = type_plot_display
 
-        if catalogue is not None and is_kids==False:
+        if catalogue is not None and is_kids == False:
             if 'objid' in catalogue.columns:
                 catalogue.set_index('objid')
                 catalogue.index = catalogue.index.astype(
                     str) + '_' + catalogue.groupby(
                         level=0).cumcount().astype(str)
             self.metadata = catalogue
-        elif catalogue is None and is_kids==False:
+
+        elif catalogue is None and is_kids == False:
             inds = []
             file_paths = []
-           
+
             for f in self.files:
                 extension = f.split('.')[-1]
                 if extension in self.known_file_types:
@@ -899,22 +859,8 @@ class ImageThumbnailsDataset(Dataset):
                         f.split(os.path.sep)[-1][:-(len(extension) + 1)])
                     file_paths.append(f)
                 self.metadata = pd.DataFrame(index=inds,
-                                        data={'filename': file_paths})
-        elif is_kids==True:
-
-            #this works for the teglie subset, for bigger dataset i cant load them all together
-            if False:
-                with open('/home/grespanm/github/data/image_data.pkl', 'rb') as file:
-                    self.df_img_kids = pickle.load(file)
-            
-            #pd.read_csv(os.path.join('/home/grespanm/github/data','table_all_checked_with_img.csv'))
-            #print(f"loaded df - { self.df_img_kids.loc[0,'image']}")
-            '''
-            if 'df_list_obj' in kwargs:
-                df_list_obj = kwargs['df_list_obj']
-            else: 
-                raise ValueError('Dataframe with objects (ID and KIDS_TILE) needed')
-            '''
+                                              data={'filename': file_paths})
+        elif is_kids == True:
             if 'ID' in df_kids.columns and 'KIDS_TILE' in df_kids.columns:
                 df_kids.rename(columns={"ID": "KIDS_ID"}, inplace=True)
             elif 'KIDS_ID' in df_kids.columns and 'KIDS_TILE' in df_kids.columns:
@@ -924,35 +870,23 @@ class ImageThumbnailsDataset(Dataset):
                 print(df_kids.head())
                 raise ValueError('Dataframe must have columns "ID" (or "KIDS_ID") and "KIDS_TILE".')
 
-            
-            #if 'list_of_files' not in df_list_obj.columns:
-            #    raise ValueError('Dataframe with images path needed (list_of_files column)')
-
-            #if 'FOLDER' not in df_kids.columns:
-            #    raise ValueError('Dataframe with images path needed (FOLDER column)')
-
-            #file_paths = df_kids['FOLDER'].values
-
-            ##label from transformer encoder
-            if 'LABEL' in  df_kids.columns:
+            # label from transformer encoder
+            if 'LABEL' in df_kids.columns:
                 pass
             else:
-                df_kids['LABEL'] = np.ones(len(df_kids))*-1
+                df_kids['LABEL'] = np.ones(len(df_kids)) * -1
 
-            #label from active learning
-            if 'LABEL_AL' in  df_kids.columns:
+            # label from active learning
+            if 'LABEL_AL' in df_kids.columns:
                 pass
             else:
-                df_kids['LABEL_AL'] = np.ones(len(df_kids))*-1
-            
-            inds =  df_kids['KIDS_ID'].values
-            df_kids['filename'] = [tile +'__'+ id for id,tile in zip(df_kids['KIDS_ID'].values,df_kids['KIDS_TILE'].values)]
-    
-            #df_kids = df_kids.drop_duplicates(subset='KIDS_ID').reset_index(drop=True)
-            #print(df_kids.head())
+                df_kids['LABEL_AL'] = np.ones(len(df_kids)) * -1
+
+            inds = df_kids['KIDS_ID'].values
+            df_kids['filename'] = [tile + '__' + id for id, tile in zip(df_kids['KIDS_ID'].values, df_kids['KIDS_TILE'].values)]
+
             self.metadata = df_kids.set_index(inds)
-            #df_kids.to_csv(os.path.join('/Users/mrgr/Documents/GitHub/KiDS_astronomaly/example_data/KiDS_cutouts','aa.csv'), index=False)
-                
+
         self.index = self.metadata.index.values
 
         if additional_metadata is not None:
@@ -972,15 +906,10 @@ class ImageThumbnailsDataset(Dataset):
         nd.array
             Array of image cutout
         """
-
-        print(f'get sample  {self.fits_format} and {(not self.is_kids)}')
-
         if self.fits_format and (not self.is_kids):
             try:
                 filename = self.metadata.loc[idx, 'filename']
                 img = fits.getdata(filename, memmap=True)
-                #print(np.shape(img))
-                #print(type(img))
                 return apply_transform(img, self.transform_function)
 
             except TypeError:
@@ -1004,44 +933,23 @@ class ImageThumbnailsDataset(Dataset):
                     print('Missing data: Enable check_corrupt_data.')
 
         elif self.fits_format and self.is_kids:
-            '''
-            # code to load the fits  file for 3 channels
-            try:    
-                img = from_fits_to_array(self.metadata.loc[idx, 'FOLDER'],
-                            self.metadata.loc[idx,'KIDS_ID'] ,self.metadata.loc[idx, 'KIDS_TILE'],  
-                            channels=['r', 'i','g'], astronomaly=True)
-                if len(np.shape(img))<2:
-                    #print('return None')
-                    return np.empty((101,101,3))
-                #print(np.shape(img))
-                img = np.transpose(img, (1,2,0)) 
-
-                #print(np.shape(img))
-                #img = image_preprocessing.image_transform_greyscale(img) 
-                #print('load',np.shape(apply_transform(img.copy(), self.transform_function)))       
-            
-            except FileNotFoundError:
-                print('File not found')
-                pass
-            except ValueError:
-                print('Value error, the same of the img is', np.shape(img))
-            '''
-            #print('getting img from dataframe')
-            img =  self.df_img_kids[idx]
-            # self.metadata.loc[idx, 'image']
-            #print(img)
+            img = self.df_img_kids[idx]
             return apply_transform(img.copy(), self.transform_function)
         else:
             filename = self.metadata.loc[idx, 'filename']
             img = cv2.imread(filename)
             img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-            print(np.shape(img))
             return apply_transform(img, self.transform_function)
 
     def get_display_data(self, idx):
         """
         Returns a single instance of the dataset in a form that is ready to be
         displayed by the web front end.
+
+        For KiDS data, cutouts are pre-rendered PNGs (produced once, ahead of
+        time, from the FITS cutouts) rather than re-read from FITS/HDF5 on
+        every call -- this is what makes browsing the Astronomaly front-end
+        fast at DR4 scale.
 
         Parameters
         ----------
@@ -1053,7 +961,7 @@ class ImageThumbnailsDataset(Dataset):
         png image object
             Object ready to be passed directly to the frontend
         """
-       
+
         if self.fits_format:
             if not self.is_kids:
                 try:
@@ -1084,101 +992,42 @@ class ImageThumbnailsDataset(Dataset):
                     else:
                         print('Missing data: Enable check_corrupt_data.')
             else:
-                    #print('FOLDERRR',self.metadata.loc[idx, 'FOLDER'])
-                    #print('FOLDERRR', self.metadata.loc[idx, 'KIDS_ID'] ,self.metadata.loc[idx, 'KIDS_TILE'])
-                    #is img from kids, load it the correct  way 
-                    '''
-                    cutout =  self.df_img_kids.loc[idx, 'image'] 
-                    print(idx)
-                    print(type(cutout))
-                    print(cutout.shape)
-                    
-                    img = from_fits_to_array(settings.path_to_save_imgs,
-                        #self.metadata.loc[idx, 'FOLDER'],
-                                self.metadata.loc[idx, 'KIDS_ID'] ,self.metadata.loc[idx, 'KIDS_TILE'],  
-                                channels=['r', 'i','g'],  astronomaly=True)
-                    #print(np.shape(img))
-                    #cutout = np.transpose(img.copy(), (1,2,0))
-                    '''
-                    # hdf5_file_path_1 = '/home/grespanm/github/data/dr4_cutouts.h5' if os.path.exists('/home/grespanm/github/data/dr4_cutouts.h5') else '/home/astrodust/mnt/github/data/dr4_cutouts.h5'
-                    # hdf5_file_path_2 = '/home/grespanm/github/data/dr4_cutouts_2.h5' if os.path.exists('/home/grespanm/github/data/dr4_cutouts_2.h5') else '/home/astrodust/mnt/github/data/dr4_cutouts_2.h5'
+                # Pre-rendered PNG cutouts -- adjust to your local directory.
+                save_dir = os.environ.get("DR4_PNGS_DIR", "dataset/dr4_pngs")
+                img_path = os.path.join(save_dir, f"{idx}.png")
 
-                    # kids_ids_file_1 = '/home/grespanm/github/data/dr4_cutoutsKIDS_ID_1.txt' if os.path.exists('/home/grespanm/github/data/dr4_cutoutsKIDS_ID_1.txt') else '/home/astrodust/mnt/github/data/dr4_cutoutsKIDS_ID_1.txt'
-                    # kids_ids_file_2 = '/home/grespanm/github/data/dr4_cutoutsKIDS_ID_2.txt' if os.path.exists('/home/grespanm/github/data/dr4_cutoutsKIDS_ID_2.txt') else '/home/astrodust/mnt/github/data/dr4_cutoutsKIDS_ID_2.txt'
+                if os.path.exists(img_path):
+                    try:
+                        cutout = cv2.imread(img_path)  # cv2 is faster than mpimg when it works
+                        if cutout is not None:
+                            cutout = cv2.cvtColor(cutout, cv2.COLOR_BGR2RGB)
+                        else:
+                            cutout = mpimg.imread(img_path)
+                    except Exception as e:
+                        logging_tools.log(f"Error reading image {img_path}: {e}", level="ERROR")
+                        cutout = mpimg.imread(img_path)
+                else:
+                    cutout = mpimg.imread(img_path)  # let the resulting error surface if missing
 
-
-                    # # Load IDs from the text files into sets
-                    # with open(kids_ids_file_1, 'r') as f:
-                    #     ids_set_1 = set(line.strip() for line in f)
-
-                    # with open(kids_ids_file_2, 'r') as f:
-                    #     ids_set_2 = set(line.strip() for line in f)
-
-
-                    # # Check the first file
-                    # cutout = None
-                    # if idx in ids_set_1:
-                    #     with h5py.File(hdf5_file_path_1, 'r') as hdf5_file:
-                    #         if idx in hdf5_file:
-                    #             cutout = hdf5_file[idx][:]
-
-                    # # Check the second file if not found
-                    # if cutout is None and idx in ids_set_2:
-                    #     with h5py.File(hdf5_file_path_2, 'r') as hdf5_file:
-                    #         if idx in hdf5_file:
-                    #             cutout = hdf5_file[idx][:]    
-
-                    # Load only the ID arrays (memory-efficient)
-
-                    # Load precomputed ID index mapping -- adjust to your
-                    # local batched-cutout directory.
-                    dr4_batches_dir = os.environ.get("DR4_BATCHES_DIR", "dataset/dr4_batches")
-                    id_to_idx = np.load(os.path.join(dr4_batches_dir, "id_index_map.npy"), allow_pickle=True).item()
-
-                    if idx in id_to_idx:
-                        index, batch_file = id_to_idx[idx]
-                        batch_data = np.load(os.path.join(dr4_batches_dir, batch_file), mmap_mode='r')  # Load only the required batch
-                        cutout = batch_data[index]
-                        if cutout.max()<150:
-                            p1, p99 = np.percentile(cutout, (1, 99))
-                            cutout = np.clip((cutout - p1) / (p99 - p1), 0, 1)  # scale to [0,1]
-                        
-                            # Convert to uint8 for plotting
-                            cutout = (cutout * 255).astype(np.uint8)
-        
-                    else:
-                        print("ID not found")
-
-                    #this works with the pickle file 
-                    # cutout =  self.df_img_kids[idx]
-
-                    #with open('/home/grespanm/github/data/image_data.pkl', 'rb') as file:
-                    #    df_img_kids = pickle.load(file)
-                    #df_img_kids
-
-                  
-
-                    
-            
+                if cutout.max() < 150:
+                    p1, p99 = np.percentile(cutout, (1, 99))
+                    cutout = np.clip((cutout - p1) / (p99 - p1), 0, 1)  # scale to [0,1]
         else:
-            print('else')
             filename = self.metadata.loc[idx, 'filename']
             cutout = cv2.imread(filename)
             cutout = cv2.cvtColor(cutout, cv2.COLOR_BGR2RGB)
-            # Because we're usually working with data in numpy arrays and 
+            # Because we're usually working with data in numpy arrays and
             # not normally png images, we need to flip them to align with
             # how Astronomaly displays them in the front end
             cutout = np.flip(cutout, axis=0)
 
         cutout = apply_transform(cutout, self.display_transform_function)
 
-       
         if self.display_image_size is None:
             self.display_image_size = max((cutout.shape[0], cutout.shape[1]))
 
         min_edge = min(cutout.shape[:2])
         max_edge = max(cutout.shape[:2])
-
 
         if max_edge != self.display_image_size:
             new_max = self.display_image_size
@@ -1187,12 +1036,12 @@ class ImageThumbnailsDataset(Dataset):
                 new_shape = [new_min, new_max]
             else:
                 new_shape = [new_max, new_min]
-            if len(cutout.shape) > 2:  
+            if len(cutout.shape) > 2:
                 new_shape.append(cutout.shape[-1])
             cutout = resize(cutout, new_shape, anti_aliasing=True)
 
-        return convert_array_to_image(cutout, 
-                                      interpolation=self.display_interpolation)
+        return convert_array_to_image(cutout,
+                                       interpolation=self.display_interpolation)
 
     def fits_to_png(self, scores):
         """
@@ -1236,6 +1085,6 @@ class ImageThumbnailsDataset(Dataset):
                 transformed_image = apply_transform(
                     data, self.display_transform_function)
 
-            plt.imsave(output_path + '/AS:' + '%.6s' % scores.score[i] + 
-                       '_NAME:' + str(idx) + 
+            plt.imsave(output_path + '/AS:' + '%.6s' % scores.score[i] +
+                       '_NAME:' + str(idx) +
                        '_FLUX:' + '%.4s' % flux + '.png', transformed_image)
