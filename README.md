@@ -7,6 +7,7 @@ Astronomaly, similarity search in feature space, and the final candidate
 classification and figures.
 
 **Candidate catalogues:** [10.5281/zenodo.19552016](https://doi.org/10.5281/zenodo.19552016)
+(also included directly in this repo as `KiDS_SGL_candidates.csv`, 1172 rows: 8 grade A, 132 grade B, 1032 grade C)
 
 **Built on Astronomaly:** the active-learning engine in `astronomaly/` is a
 modified copy of [MichelleLochner/astronomaly](https://github.com/MichelleLochner/astronomaly)
