@@ -3,10 +3,8 @@ from astronomaly.base.base_pipeline import PipelineStage
 import timm
 
 import sys, os
-# `teglie_scripts` (TEGLIE project, https://github.com/margres/TEGLIE) and
-# `zoobot` (https://github.com/mwalmsley/zoobot) are external dependencies
-# not included in this repo; override via env vars if your layout differs.
-sys.path.append(os.environ.get("TEGLIE_SCRIPTS_DIR", "../TEGLIE/teglie_scripts"))
+# `zoobot` (https://github.com/mwalmsley/zoobot) is an external dependency
+# not included in this repo; override via env var if your layout differs.
 sys.path.append(os.environ.get("ZOOBOT_DIR", "../zoobot"))
 
 try:
@@ -29,11 +27,6 @@ from zoobot.pytorch.training.finetune import FinetuneableZoobotClassifier
 
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'  # 0: INFO, 1: WARNING, 2: ERROR, 3: FATAL
 
-#from filek import models
-#from filek.preprocessing import scaling_clipping
-
-
-#'/Users/mrgr/Documents/GitHub
 print('zoobot available', zoobot_available)
 class CNN_Features(PipelineStage):
     def __init__(self, 
@@ -94,10 +87,7 @@ class CNN_Features(PipelineStage):
                       num_classes=2,
                       n_layers=0
                 )
-            #self.model =  timm.create_model('hf_hub:mwalmsley/zoobot-encoder-some-name', pretrained=True, num_classes=0)
-            #finetune.load_pretrained_zoobot(zoobot_checkpoint_location)
             self.model = self.model.to('cpu')
-            #self.model = finetune.load_encoder(zoobot_checkpoint_location)
             print('using weights from zoobot')
 
         elif 'resnet' in model_choice:

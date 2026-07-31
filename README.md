@@ -151,8 +151,13 @@ interactive NN interface) `panel`/`bokeh`/`datashader`/`holoviews`.
 Several scripts read local-data paths from environment variables instead of
 hardcoding them (see comments in each file for defaults): `KIDS_BASE_PATH`,
 `KIDS_DATA_DIR`, `KIDS_ASTRONOMALY_OUTPUT_DIR`, `DR4_BATCHES_DIR`,
-`TEGLIE_SCRIPTS_DIR`, `ZOOBOT_DIR`, `ZOOBOT_CHECKPOINT`, `ML_SCORES_CSV`,
-`UMAP_EMBEDDING_PATH`, `EXTERNAL_LENS_CSV`. `teglie_scripts`
-([TEGLIE](https://github.com/margres/TEGLIE)) and
-[`zoobot`](https://github.com/mwalmsley/zoobot) are external dependencies
-referenced by a few files but not included in this repo.
+`ZOOBOT_DIR`, `ZOOBOT_CHECKPOINT`, `ML_SCORES_CSV`, `UMAP_EMBEDDING_PATH`,
+`EXTERNAL_LENS_CSV`. [`zoobot`](https://github.com/mwalmsley/zoobot) is an
+external dependency referenced by `astronomaly/feature_extraction/pretrained_cnn.py`
+(an alternative feature-extraction backend not used by this paper's
+pipeline, which uses `run_byol.py` instead) but not included in this repo.
+
+Earlier versions of a few scripts also pulled in `teglie_scripts`
+([TEGLIE](https://github.com/margres/TEGLIE)) via a `TEGLIE_SCRIPTS_DIR` env
+var; those imports were leftover/unused and have been removed, so TEGLIE is
+no longer a dependency of anything in this repo.

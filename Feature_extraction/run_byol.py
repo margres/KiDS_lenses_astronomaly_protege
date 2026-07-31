@@ -4,13 +4,10 @@ from torchvision import models
 from torch.utils.data import Dataset, DataLoader
 import importlib
 import Custom
-# import utils_plot
-# from IPython.display import display,clear_output
 import torchvision as tv
 import kornia.augmentation as K
 import kornia
 import pandas as pd
-# from sklearn.metrics import classification_report
 import sys
 from sklearn.preprocessing import MinMaxScaler
 import os, glob
@@ -20,8 +17,6 @@ import wandb
 import matplotlib.pyplot as plt
 import numpy as np
 from astropy.stats import sigma_clip
-# from skimage.restoration import denoise_bilateral, denoise_tv_chambolle
-# from astropy.stats import sigma_clipped_stats
 from tqdm import tqdm
 import logging
 import psutil 
@@ -48,16 +43,12 @@ def set_seed(seed):
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
 
-# set_seed(42)
-
 # base_path is this repo's parent directory; override with the
 # KIDS_BASE_PATH env var if your layout differs.
 base_path = os.environ.get(
     "KIDS_BASE_PATH",
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
 )
-
-sys.path.append(os.environ.get("TEGLIE_SCRIPTS_DIR", os.path.join(base_path, 'TEGLIE/teglie_scripts/')))
 
 pp = os.path.join(base_path, 'KiDS_astronomaly/Feature_extraction')
 path_results = os.environ.get("BYOL_FEATURES_DIR", os.path.join(base_path, 'data/batches/features'))
@@ -117,13 +108,10 @@ class BYOLTEGLIETest:
         self.valsplit = 0.1
         self.normalize_to_imagenet = normalize_to_imagenet
         self.preprocess_sigma_clipping = preprocess_sigma_clipping
-        # self.initial_weights = True
         self.continuation = continuation
         self.epoch_start = 0
-        self.epochs = epochs 
-        # self.num_workers = 16
+        self.epochs = epochs
         self.batch_size = batch_size
-        # self.resize = 300
         self.dataset_name = dataset_name
         self.l_r = l_r
         self.seed = seed
@@ -221,17 +209,13 @@ class BYOLTEGLIETest:
         Returns:
         - pd.DataFrame: The loaded KIDS dataset.
         """
-        #print(tab_kids)
         if tab_kids is not None:
             print("Using provided DataFrame.")
             return tab_kids
 
         # Default path if not provided
         if path_csv is None:
-            path_csv = self.path_csv 
-
-                #os.path.join(base_path, 'data/big_dataframe.parquet')
-        #os.path.join(base_path, '/users/grespanm/data/table_all_checked.csv')
+            path_csv = self.path_csv
 
         # Check file format and load accordingly
         if path_csv.endswith(".csv"):
@@ -313,9 +297,8 @@ class BYOLTEGLIETest:
                 "path_models" : self.path_models,
             }
         )
-        #return wandb
-        
-    def prepare_dataset(self, 
+
+    def prepare_dataset(self,
                     return_data=False, 
                     path_npz_rgb=None, 
                     kids_id_list=None, 
@@ -408,15 +391,11 @@ class BYOLTEGLIETest:
         if self.continuation:
             print("Continuing training from checkpoint...")
             try:
-                ###
-                checkpoint_path = self.get_model_path(best_model=False)#os.path.join(self.path_models, self.model_name + ".pt")
+                checkpoint_path = self.get_model_path(best_model=False)
                 model_history = torch.load(checkpoint_path, map_location="cpu")
 
                 self.epoch_start = model_history['epoch']
                 self.model.load_state_dict(model_history['model_state_dict'])
-                # self.best_combined_f1 = model_history.get('best_combined_f1', 0.0)
-                # opt.load_state_dict(model_history['optimizer_state_dict'])
-                # val_accuracies = model_history.get('classification_val_accuracies', [])
                 train_loss = model_history.get('Training_loss', [])
                 val_loss_list = model_history.get('Validation_loss', [])
         
@@ -454,9 +433,7 @@ class BYOLTEGLIETest:
             epoch_loss = 0.0
 
             print("Training...")
-            #print(train_loader)
             for i, (images, _) in enumerate(train_loader):
-                #print(images)
                 images = images.to(device)
                 
 
@@ -488,16 +465,6 @@ class BYOLTEGLIETest:
 
                     for i, (val_images,_) in enumerate(val_loader):
 
-                        # if isinstance(batch, tuple) and len(batch) == 2:  
-                        #    val_images, val_labels = batch
-                        # else:
-                        #    val_images = batch 
-                            
-                        #print(val_images)
-                        #val_images = batch[0]
-                        #print(val_images.shape)
-                        #print(val_labels)
-                        # sys.exit()
                         val_images = val_images.to(device)
                         val_outputs = learner(val_images)
                         val_loss += val_outputs.item()
@@ -535,25 +502,15 @@ class BYOLTEGLIETest:
                     # **Compute Combined F1 Score for Model Saving**
                     combined_f1_score = metrics["F1 Macro"][0] + metrics["F1 Grade 1"][0] + metrics["F1 Grade 2"][0]
 
-            #if combined_f1_score > self.best_combined_f1:
             if val_loss < self.best_loss:
                 self.best_loss = val_loss
-                # self.best_combined_f1 = combined_f1_score
 
                 checkpoint_data = {
                     'epoch': self.epoch_start,
                     'model_state_dict': self.model.state_dict(),
                     'Training_loss': loss,
                     'Validation_loss': avg_val_loss,
-                    # 'best_combined_f1': self.best_combined_f1,
                     'metric_history': metric_history,
-                    # 'best_f1_macro': metrics["F1 Macro"][0],
-                    # 'best_f1_weighted': metrics["F1 Weighted"][0],
-                    # 'best_f1_grade_1': metrics["F1 Grade 1"][0],
-                    # 'best_f1_grade_2': metrics["F1 Grade 2"][0],
-                    # 'best_precision_macro': metrics["Precision Macro"][0],
-                    # 'best_recall_macro': metrics["Recall Macro"][0],
-                    # 'best_test_accuracy': metrics["Accuracy"][0],
                     'augmentations': self.augment_fn,
                     'optimizer_state_dict': opt.state_dict(),
                 }
@@ -572,14 +529,6 @@ class BYOLTEGLIETest:
                 'Training_loss': loss,
                 'Validation_loss': avg_val_loss,
                 'metric_history': metric_history,
-                # 'best_combined_f1': self.best_combined_f1,
-                # 'last_f1_macro': metrics["F1 Macro"][0],
-                # 'last_f1_weighted': metrics["F1 Weighted"][0],
-                # 'last_f1_grade_1': metrics["F1 Grade 1"][0],
-                # 'last_f1_grade_2': metrics["F1 Grade 2"][0],
-                # 'last_precision_macro': metrics["Precision Macro"][0],
-                # 'last_recall_macro': metrics["Recall Macro"][0],
-                # 'last_test_accuracy': metrics["Accuracy"][0],
                 'augmentations': self.augment_fn,
                 'optimizer_state_dict': opt.state_dict(),
             }, os.path.join(self.path_models, self.model_name + ".pt"))
@@ -771,13 +720,11 @@ class BYOLTEGLIETest:
             raise ValueError("DataLoader is empty! No batches available for feature extraction.")
 
         # Iterate over batches with progress bar
-        #for batch_idx, (images, labels) in enumerate(tqdm(data_loader, desc="Extracting Features", unit="batch")):
         for batch_idx, (images, labels) in enumerate(data_loader):
             images = images.to(device)  # Move batch to device
             labels = labels.to(device)
 
             batch_size = images.shape[0]  # Get batch size
-            #print(f"Processing Batch {batch_idx+1}/{total_batches} | Batch Size: {batch_size}")
 
             if batch_size == 0:
                 print(f"Warning: Batch {batch_idx+1} is empty! Skipping...")
@@ -894,7 +841,6 @@ class BYOLTEGLIETest:
     
         # Construct the filename pattern
         best = 'best_' if best_model else ''
-        #qui
         model_pattern = f"{best}Resnet18_{self.dataset_name}_lr_{self.l_r}_batch_{self.batch_size}_*.pt"
     
         # Search for available models
@@ -911,11 +857,8 @@ class BYOLTEGLIETest:
             return checkpoint_path
         else:
             raise FileNotFoundError(f"Checkpoint not found: {os.path.join(self.path_models, model_pattern)}")
-    
-        # print("No matching models found.")
-        # return None
 
-        
+
 
     def run_feature_extractor(self, 
                               variance_threshold=None, 
@@ -952,16 +895,11 @@ class BYOLTEGLIETest:
             # Generate a clean name for the feature file
             name_features_fle = self.generate_clean_name(preprocessing_after_byol, variance_threshold, use_scaler, add_info=add_info)
         print(f'File will be saved with name {name_features_fle}')
-        
-        # Determine checkpoint path based on best_model flag
-        #checkpoint_path = os.path.join(self.path_models, f"{'best_' if best_model else ''}{self.model_name}.pt")
-            
-    
+
         # Model setup
         model_tmp = copy.deepcopy(self.model)  # Create a copy to avoid modifying the original model
-       
+
         if load_weights:
-            #checkpoint_path = self.get_model_path(best_model)
             checkpoint_path = os.path.join(self.path_models, f"{'best_' if best_model else ''}{self.model_name}.pt")
             print(f'Loading the weights from {checkpoint_path}')
             checkpoint = torch.load(checkpoint_path, map_location=self.device)
@@ -989,11 +927,7 @@ class BYOLTEGLIETest:
 
         features = np.array(features)
         labels = np.array(labels)
-        # # Remove invalid data (-1 rows)
-        # valid_indices = [i for i, row in enumerate(features) if not np.array_equal(row, [-1])]
-        # features = features[valid_indices]
-        # labels = labels[valid_indices]
-    
+
         #Apply PCA to reduce dimensionality
         print(f"Features shape before PCA: {features.shape}")
         pca_result = run_pca(features, variance_threshold, use_scaler=use_scaler)
@@ -1004,18 +938,11 @@ class BYOLTEGLIETest:
         if save:
             # Save the reduced features and labels
             self.save_features_npz(features, labels, kids_id_list, name_features_fle)
-            #self.save_features_npz(pca_result, labels, kids_id_list, name_features_fle)
             print(f'Features extracted and reduced, saved in {name_features_fle}')
         else:
             return pca_result
-    
 
-
-        # Uncomment the following line if UMAP or PCA visualization is required
-        # utils_plot.plot_UMAP(pca_result, labels)
- 
-
-    def run_feature_extractor_batches(self, 
+    def run_feature_extractor_batches(self,
                             variance_threshold=None, 
                             use_scaler=False, 
                             preprocessing_after_byol=None, 
@@ -1025,8 +952,7 @@ class BYOLTEGLIETest:
                             channels=None, 
                             batch_size=100000,
                             overwrite=False,
-                            incremental_pca=True): 
-        #cahnge this to false if wou dont have enough memory!
+                            incremental_pca=True):
         """
         Runs the feature extractor in batches, applying dimensionality reduction and saving results.
 
@@ -1071,11 +997,6 @@ class BYOLTEGLIETest:
         # Generate a clean name for the feature file
         name_features_fle = self.generate_clean_name(preprocessing_after_byol, variance_threshold, use_scaler)
         logger.info(f"File will be saved with name {name_features_fle}")
-
-        # Evaluate the learner and extract features in batches
-        # self.learner = self.initialize_BYOL(self.model)
-        # self.learner.eval()
-
 
         num_samples = len(kids_id_list)
         logger.info(f"Processing {num_samples} samples in batches of {batch_size}...")
@@ -1293,7 +1214,6 @@ def convert_h5_to_npz(h5_path, npz_path, chunk_size=100000, num_workers=40):
         batch_data = np.load(batch_file, allow_pickle=True)
         all_ids.extend(batch_data["ID"])
         all_data.extend(batch_data["data"])
-       # os.remove(batch_file)  # Delete batch file after merging
 
     np.savez(npz_path, ID=np.array(all_ids), data=np.array(all_data))
     print(f"Final NPZ saved to {npz_path}")
@@ -1372,32 +1292,16 @@ if __name__ == "__main__":
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"File not found: {file_path}")
 
-        #convert_h5_to_npz(os.path.join(base_path, "data/dr4_cutouts_2_cropped.h5"), os.path.join(base_path, "data/dr4_cutouts_2_cropped.npz"))
-        #npz_list = sorted(glob.glob(os.path.join(base_path, "data/batches/dr4_cutouts_*_cropped_batch_*.npz")))
-        #convert_h5_to_npz(os.path.join(base_path, "data/dr4_cutouts_2_cropped.h5"), os.path.join(base_path, "data/dr4_cutouts_2_cropped.npz"))
-        
-
-        #merge_features(path_results)
-        #convert_h5_to_npz(os.path.join(base_path, "data/dr4_cutouts_2_cropped.h5"), os.path.join(base_path, "data/dr4_cutouts_2_cropped.npz"))
-    
         for a in [0]:
             byol_test=None
             # Check if the file exists
             if not os.path.exists(file_path):
                 raise FileNotFoundError(f"File not found: {file_path}")
-        
+
             df = pd.read_csv(file_path)
 
-            # #reformat_npz("data/dr4_cutouts_1_cropped.npz")
-
-
             npz = os.path.join(base_path, "data/BGcut_TEGLIE_subsample_cropped.npz")
-            
-            #if df is None:
-            #    raise ValueError
 
-            
-                
             variance_threshold = 0.99
             dataset_name = model
             load_saved_model = False
@@ -1437,7 +1341,6 @@ if __name__ == "__main__":
         
 
             # Print Variable Values
-            # print(f"🔹 Model Name: {model_name}")
             print(f"🔹 Dataset Name: {dataset_name}")
             print(f"🔹 Batch size: {batch_size}")
             print(f"🔹 File Path: {file_path}")
@@ -1457,16 +1360,8 @@ if __name__ == "__main__":
         
             
             byol_test.run_byol_training()
-            # stop = time.time()
-            # print(f'Running time {stop-start}')
-            # start = time.time()
             ids = np.load(path_npz_rgb)['ID']
             byol_test.run_feature_extractor(best_model=True, load_weights=True, kids_id_list = ids ,add_info=add_info, overwrite=False)
-            # stop = time.time()
-            # print(f'Running time {stop-start}')
-            # del byol_test
-            
-        # merge_features(path_results)
     
         
             

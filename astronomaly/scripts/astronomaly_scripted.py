@@ -1,24 +1,19 @@
 import sys
 import os
-#import faulthandler
-#faulthandler.enable()
 import warnings
 warnings.filterwarnings("ignore")
 
-# base_path is this repo's parent directory (../TEGLIE, ../KiDS_astronomaly
-# are expected to be sibling checkouts); override with the KIDS_BASE_PATH
+# base_path is this repo's parent directory (../KiDS_astronomaly is
+# expected to be a sibling checkout); override with the KIDS_BASE_PATH
 # env var if your layout differs.
 base_path = os.environ.get(
     "KIDS_BASE_PATH",
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
 )
 
-sys.path.append(f'{base_path}/TEGLIE/teglie_scripts/')
 sys.path.append(f'{base_path}/KiDS_astronomaly/')
-import preprocessing
 from astronomaly.data_management import image_reader
 from astronomaly.preprocessing import image_preprocessing
-#from astronomaly.feature_extraction import shape_features, pretrained_cnn
 from astronomaly.postprocessing import scaling
 from astronomaly.anomaly_detection import isolation_forest, gaussian_process, human_loop_learning
 from astronomaly.visualisation import umap_plot
@@ -27,9 +22,7 @@ from astronomaly.visualisation import tsne_plot
 
 import pandas as pd
 import zipfile
-import make_rgb 
 from astronomaly.dimensionality_reduction import pca
-import gen_cutouts, settings, make_rgb
 import numpy as np
 import glob
 import sys
@@ -42,21 +35,13 @@ sys.path.append(f'{base_path}/KiDS_astronomaly/Feature_extraction/Features/backb
 
 np.random.seed(42)
 
-#byol_test = BYOLTEGLIETest()
-
-
 # Root directory for data -- adjust to your local dataset location.
 data_dir = os.environ.get("KIDS_ASTRONOMALY_OUTPUT_DIR", "dataset")
 is_kids = True
 
-
-#print(df_list_obj.head())
-#df_list_obj['FOLDER'] = data_dir
-
 ## features info 
 dim_reduction = 'pca'
 feature_method = 'byol'
-#model_choice =  'Resnet18' 
 image_prep = 'sigmaclipgray'
 
 
@@ -74,18 +59,9 @@ path_FE = f'{base_path}/KiDS_astronomaly/Feature_extraction/FE_results'
 df_list_obj = pd.read_csv(os.path.join(base_path, "data/BGcut_TEGLIE_subsample.csv"))
 
 
-
-#name_features = f'65x65BGTEGLIE2ndrun_features&labels_prepbefore_[{image_prep}]_PCA_var_{variance}_scaler_False'
-
-
-
-
-
 # These are transform functions that will be applied to images before feature
 # extraction is performed. Functions are called in order.
 image_transform_function = []
-#for img_prep_tmp in img_prep_list:
-#    image_transform_function = add_preprocessing(image_transform_function)
 
 # You can apply a different set of transforms to the images that get displayed
 # in the frontend. In this case, I want to see the original images before sigma
@@ -176,23 +152,6 @@ def run_pipeline( ):
         else:
             raise ValueError(f"No file found at {output_file_path}. Running PCA pipeline...")
 
-
-            ### feature selection
-        
-            # ft,lb = byol_test.run_feature_extractor(variance_threshold=0.98, preprocessing_after_byol = [utils_byol.sigma_clipping_gray]   )
-            # idx = pd.read_csv(f'{base_path}/data/table_all_checked.csv')['KIDS_ID'].values
-            # #get_features(os.path.join(byol_test, file_path))
-            # features = pd.DataFrame(data=ft, index = idx)
-
-            # # If the file does not exist, run the PCA pipeline
-            # pipeline_pca = pca.PCA_Decomposer(force_rerun=force_rerun,
-            #                                 output_dir=output_dir,
-            #                                 threshold=1)
-            # features = pipeline_pca.run(features)
-            # # Save the features to a parquet file
-            # features.to_parquet(output_file_path)
-            # print(f"Features saved to {output_file_path}")
-
     print("Number of components:", features.shape[1])
 
     if True:
@@ -259,11 +218,6 @@ def run_pipeline( ):
                 df.index = df.index.astype('str')
 
                 # This deals with the possibility of not all objects having labels
-                #if len(anomalies) == len(df):
-                #    anomalies = pd.concat(
-                #        (anomalies, df['human_label']), axis=1, join='inner')
-                    
-                #### LABEL ALL #####
                 inds = df.index[np.in1d(df.index, anomalies.index)]
                 anomalies.loc[inds, "human_label"] = df["human_label"]
                 print(f"{(anomalies.human_label!=-1).sum()} labels added")

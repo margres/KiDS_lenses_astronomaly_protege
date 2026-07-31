@@ -1,24 +1,15 @@
 import sys
 import os
-#import faulthandler
-#faulthandler.enable()
 import warnings
 warnings.filterwarnings("ignore")
 
 # CONFIG -- adjust these to your local checkouts.
-# `preprocessing`, `make_rgb`, `gen_cutouts`, `settings` below come from the
-# TEGLIE project's teglie_scripts (https://github.com/margres/TEGLIE),
-# an external dependency not included in this repo.
-TEGLIE_SCRIPTS_DIR = os.environ.get("TEGLIE_SCRIPTS_DIR", "../TEGLIE/teglie_scripts")
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-sys.path.append(TEGLIE_SCRIPTS_DIR)
 sys.path.append(REPO_ROOT)
 
-import preprocessing
 from astronomaly.data_management import image_reader
 from astronomaly.preprocessing import image_preprocessing
-#from astronomaly.feature_extraction import shape_features, pretrained_cnn
 from astronomaly.postprocessing import scaling
 from astronomaly.anomaly_detection import isolation_forest, gaussian_process, human_loop_learning
 from astronomaly.visualisation import umap_plot
@@ -27,23 +18,13 @@ from astronomaly.visualisation import tsne_plot
 import os
 import pandas as pd
 import zipfile
-import make_rgb 
 from astronomaly.dimensionality_reduction import pca
-import gen_cutouts, settings, make_rgb
 import numpy as np
 import glob
 import sys
 
 sys.path.append(os.path.join(REPO_ROOT, "Feature_extraction"))
 sys.path.append(os.path.join(REPO_ROOT, "Feature_extraction", "Features", "backbone"))
-
-# from run_byol import BYOLTEGLIETest
-# import utils_byol
-
-# from datasetkids import KiDSDatasetloader
-
-# byol_test = BYOLTEGLIETest()
-
 
 # Root directory for data -- adjust to your local dataset location.
 data_dir = os.environ.get("KIDS_ASTRONOMALY_OUTPUT_DIR", "dataset")
@@ -54,7 +35,6 @@ df_list_obj = pd.read_parquet(os.path.join(os.environ.get("KIDS_DATA_DIR", "data
 ## features info 
 dim_reduction = 'pca'
 feature_method = 'byol'
-#model_choice =  'Resnet18' 
 
 variance = 0.99
 image_prep = 'sigmaclip_gray'
@@ -71,10 +51,7 @@ protege = 'kids'
 batch = 10
 score = 'anomalyscore'
 
-
-#_batches_{batch}_score_{score}
-
-print(img_prep_list) 
+print(img_prep_list)
 # Where output should be stored
 output_dir = os.path.join(
     data_dir, 
@@ -99,8 +76,6 @@ pd.DataFrame(data= felab['features'], index =  felab['ids'] ).to_parquet(os.path
 # These are transform functions that will be applied to images before feature
 # extraction is performed. Functions are called in order.
 image_transform_function = []
-#for img_prep_tmp in img_prep_list:
-#    image_transform_function = add_preprocessing(image_transform_function)
 
 # You can apply a different set of transforms to the images that get displayed
 # in the frontend. In this case, I want to see the original images before sigma
@@ -189,33 +164,6 @@ def run_pipeline():
                                                     ascending=False).set_index('Unnamed: 0')#[['score']]
             anomalies.index.name = None
         print(anomalies)
-
-    # if True:
-    #     try:
-    #         # This is used by the frontend to store labels as they are applied so
-    #         # that labels are not forgotten between sessions of using Astronomaly
-    #         if 'human_label' not in anomalies.columns:
-    #             df = pd.read_csv(
-    #                 os.path.join(output_dir, 'ml_scores.csv'), 
-    #                 index_col=0,
-    #                 dtype={'human_label': 'int'})
-    #             df.index = df.index.astype('str')
-
-    #             # This deals with the possibility of not all objects having labels
-    #             #if len(anomalies) == len(df):
-    #             #    anomalies = pd.concat(
-    #             #        (anomalies, df['human_label']), axis=1, join='inner')
-                    
-    #             #### LABEL ALL #####
-    #             inds = df.index[np.in1d(df.index, anomalies.index)]
-    #             anomalies.loc[inds, "human_label"] = df["human_label"]
-    #             print(f"{(anomalies.human_label!=-1).sum()} labels added")
-    #         else:
-    #             print(f"{(anomalies.human_label!=-1).sum()} labels given")
-                
-    #     except FileNotFoundError:
-    #         print('exception')
-    #         pass
 
     # This is the active learning object that will be run on demand by the
     # frontend 
