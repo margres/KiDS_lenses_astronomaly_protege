@@ -131,14 +131,6 @@ on simulations and enabling the discovery of a diverse population of SGLs.
    standalone, verified scripts; the candidate-table/mosaic-generation code
    may be extracted similarly in the future.
 
-## What's not included
-
-Input data (KiDS DR4 imaging, evaluation-sample cutouts) is not included —
-KiDS DR4 is public via the KiDS website, and the candidate catalogues
-produced by this work are on Zenodo (see the paper's Data Availability
-statement). Pre-existing cutouts from prior work that were only reformatted,
-not generated, for this analysis are likewise not included here.
-
 ## Requirements
 
 `astronomaly` (this repo vendors the version used, with the modifications
@@ -156,8 +148,3 @@ hardcoding them (see comments in each file for defaults): `KIDS_BASE_PATH`,
 external dependency referenced by `astronomaly/feature_extraction/pretrained_cnn.py`
 (an alternative feature-extraction backend not used by this paper's
 pipeline, which uses `run_byol.py` instead) but not included in this repo.
-
-Earlier versions of a few scripts also pulled in `teglie_scripts`
-([TEGLIE](https://github.com/margres/TEGLIE)) via a `TEGLIE_SCRIPTS_DIR` env
-var; those imports were leftover/unused and have been removed, so TEGLIE is
-no longer a dependency of anything in this repo.
