@@ -6,7 +6,7 @@ feature learning with BYOL, active-learning-based candidate search with
 Astronomaly, similarity search in feature space, and the final candidate
 classification and figures.
 
-**Candidate catalogues:** [10.5281/zenodo.19552016](https://doi.org/10.5281/zenodo.19552016)
+**Candidate catalogues:** [10.5281/zenodo.21790924](https://doi.org/10.5281/zenodo.21790924)
 (also included directly in this repo as `KiDS_SGL_candidates.csv`, 1172 rows: 8 grade A, 132 grade B, 1032 grade C)
 
 **Built on Astronomaly:** the active-learning engine in `astronomaly/` is a
@@ -37,8 +37,8 @@ systems occupy similar regions in the learned feature space, we expand this
 sample through nearest-neighbour similarity analysis. Including the active
 learning discoveries, we identify a total of 140 grade A/B candidates and
 more than 1,000 additional lower-confidence systems (grade C). Among the A/B
-candidates, 81 are newly identified, while ~20% of previously known KiDS
-lenses are recovered. These results demonstrate strong potential for
+candidates, 81 are newly identified, while ~22% of previously known grade
+A/B KiDS lenses are recovered. These results demonstrate strong potential for
 next-generation surveys such as Euclid, Roman, and Rubin's Legacy Survey of
 Space and Time. With approximately 60% of the high-quality candidates newly
 reported, this approach complements supervised methods by reducing reliance
